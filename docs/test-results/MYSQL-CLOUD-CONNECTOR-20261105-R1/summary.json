@@ -1,0 +1,11 @@
+{
+  "run": "MYSQL-CLOUD-CONNECTOR-20261105-R1",
+  "revision": "49295f00c276d7fb1c72f3fb9d223a7148d2f502",
+  "gradle_exit_code": 0,
+  "tests": 12,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "cleanup_success": true,
+  "elapsed_seconds": 27.89
+}

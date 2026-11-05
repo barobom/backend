@@ -1,0 +1,11 @@
+{
+  "run": "API-CONTRACT-MYSQL-20261105-R1",
+  "revision": "a696346936134c093da08ccd1dc317613812faa1",
+  "gradle_exit_code": 0,
+  "tests": 14,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "cleanup_success": true,
+  "elapsed_seconds": 30.66
+}

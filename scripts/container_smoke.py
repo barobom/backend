@@ -6,11 +6,9 @@ from zoneinfo import ZoneInfo
 import base64,json,os,secrets,subprocess,sys,time,urllib.request,urllib.error
 
 run=sys.argv[1]; image=sys.argv[2]
-root=Path(__file__).resolve().parents[1];out=root/'.local/test-results'/run;out.mkdir(parents=True,exist_ok=False)
-logfile=(out/'execution.log').open('x')
 def log(message):
  line=datetime.now(ZoneInfo('Asia/Seoul')).isoformat(timespec='seconds')+' ['+run+'] '+message
- print(line,flush=True);logfile.write(line+'\n');logfile.flush()
+ print(line,flush=True)
 def docker(*args,env=None):
  r=subprocess.run(['docker',*args],env=env,capture_output=True,text=True,timeout=120)
  if r.returncode:raise RuntimeError('Docker command failed: '+args[0]+' (raw output omitted)')
@@ -53,6 +51,5 @@ finally:
  for kind,resource in reversed(created):
   r=subprocess.run(['docker','rm','-f',resource] if kind=='container' else ['docker','network','rm',resource],capture_output=True)
   cleanup=cleanup and r.returncode==0
- summary={'run':run,'checks':checks,'passed':passed,'cleanup_success':cleanup,'elapsed_seconds':round(time.monotonic()-started,2)}
- (out/'summary.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2)+'\n');log('결과 '+json.dumps(summary,ensure_ascii=False));logfile.close()
+ log(f'결과 검사={checks}, 통과={passed}, 정리={cleanup}, 소요={time.monotonic()-started:.2f}초')
  if not passed or not cleanup:sys.exit(1)

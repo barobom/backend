@@ -25,11 +25,3 @@ jobs:
         run: docker build --tag barobom-ci:${{ github.sha }} .
       - name: Check production image
         run: python3 scripts/container_smoke.py IMAGE-${{ github.run_id }}-${{ github.run_attempt }} barobom-ci:${{ github.sha }}
-      - name: Preserve redacted execution evidence
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: backend-evidence-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .local/test-results/
-          retention-days: 14
-          if-no-files-found: warn

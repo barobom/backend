@@ -1,0 +1,81 @@
+2026-11-05T22:07:04+09:00 [MYSQL-20261105-R1] 계획 목적=실제 MySQL 기반 빌드·통합 검증; 위치=로컬 Docker/Java 17; 명령=./gradlew clean build --no-daemon; 기준=모든 테스트 통과, 마이그레이션 성공, DB 컨테이너 종료
+2026-11-05T22:07:04+09:00 [MYSQL-20261105-R1] 환경 소스=2f38a09f40e566122d44161b3e4749c73d607e12; MySQL 8.4; 임시 DB 1개; 실제 사용자 정보=0건
+2026-11-05T22:07:04+09:00 [MYSQL-20261105-R1] 준비 격리 MySQL 컨테이너 시작
+2026-11-05T22:07:09+09:00 [MYSQL-20261105-R1] 준비 DB 접속 준비 완료; 임시 비밀번호는 환경 변수로만 전달
+2026-11-05T22:07:10+09:00 [MYSQL-20261105-R1] Gradle To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.5/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+2026-11-05T22:07:10+09:00 [MYSQL-20261105-R1] Gradle Daemon will be stopped at the end of the build
+2026-11-05T22:07:14+09:00 [MYSQL-20261105-R1] Gradle > Task :clean
+2026-11-05T22:07:15+09:00 [MYSQL-20261105-R1] Gradle > Task :compileJava
+2026-11-05T22:07:15+09:00 [MYSQL-20261105-R1] Gradle > Task :processResources
+2026-11-05T22:07:15+09:00 [MYSQL-20261105-R1] Gradle > Task :classes
+2026-11-05T22:07:15+09:00 [MYSQL-20261105-R1] Gradle > Task :resolveMainClassName
+2026-11-05T22:07:16+09:00 [MYSQL-20261105-R1] Gradle > Task :bootJar
+2026-11-05T22:07:16+09:00 [MYSQL-20261105-R1] Gradle > Task :jar
+2026-11-05T22:07:16+09:00 [MYSQL-20261105-R1] Gradle > Task :assemble
+2026-11-05T22:07:16+09:00 [MYSQL-20261105-R1] Gradle > Task :compileTestJava
+2026-11-05T22:07:16+09:00 [MYSQL-20261105-R1] Gradle > Task :processTestResources
+2026-11-05T22:07:16+09:00 [MYSQL-20261105-R1] Gradle > Task :testClasses
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle 
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle > Task :test
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle 
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle AuthIntegrationTest > rejectsExpiredOrWrongAudienceSignedTokens() FAILED
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle     java.lang.IllegalStateException at DefaultCacheAwareContextLoaderDelegate.java:180
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle         Caused by: org.springframework.beans.factory.BeanCreationException at AbstractBeanFactory.java:328
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle             Caused by: org.springframework.beans.factory.BeanCreationException at AbstractAutowireCapableBeanFactory.java:1824
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle                 Caused by: org.flywaydb.core.internal.exception.FlywaySqlException at Schema.java:91
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle                     Caused by: java.sql.SQLSyntaxErrorException at SQLError.java:112
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle 
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle AuthIntegrationTest > cannotGrantHospitalRoleAtSignup() FAILED
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle     java.lang.IllegalStateException at DefaultCacheAwareContextLoaderDelegate.java:145
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle 
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle AuthIntegrationTest > registersAndLogsInWithoutLeakingCredentials() FAILED
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle     java.lang.IllegalStateException at DefaultCacheAwareContextLoaderDelegate.java:145
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle 
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle AuthIntegrationTest > hospitalNeedsBothRoleAndMatchingHospital() FAILED
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle     java.lang.IllegalStateException at DefaultCacheAwareContextLoaderDelegate.java:145
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle 
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle AuthIntegrationTest > restrictsCorsAndExposesSwagger() FAILED
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle     java.lang.IllegalStateException at DefaultCacheAwareContextLoaderDelegate.java:145
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle 
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle AuthIntegrationTest > rejectsInvalidPasswordByteLengthAndMalformedBody() FAILED
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle     java.lang.IllegalStateException at DefaultCacheAwareContextLoaderDelegate.java:145
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle 
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle AuthIntegrationTest > wrongAndUnknownCredentialsHaveSamePublicError() FAILED
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle     java.lang.IllegalStateException at DefaultCacheAwareContextLoaderDelegate.java:145
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle 
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle AuthIntegrationTest > rejectsCaseInsensitiveDuplicates() FAILED
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle     java.lang.IllegalStateException at DefaultCacheAwareContextLoaderDelegate.java:145
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle 
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle AuthIntegrationTest > concurrentSignupCreatesExactlyOneAccount() FAILED
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle     java.lang.IllegalStateException at DefaultCacheAwareContextLoaderDelegate.java:145
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle 
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle AuthIntegrationTest > requiresAuthenticationAndRejectsMalformedToken() FAILED
+2026-11-05T22:07:28+09:00 [MYSQL-20261105-R1] Gradle     java.lang.IllegalStateException at DefaultCacheAwareContextLoaderDelegate.java:145
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle 
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle InfrastructureIntegrationTest > appliesFlywayMigrationToMySql() FAILED
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle     java.lang.IllegalStateException at DefaultCacheAwareContextLoaderDelegate.java:180
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle         Caused by: org.springframework.beans.factory.BeanCreationException at AbstractBeanFactory.java:328
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle             Caused by: org.springframework.beans.factory.BeanCreationException at AbstractAutowireCapableBeanFactory.java:1824
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle                 Caused by: org.flywaydb.core.internal.exception.FlywaySqlException at Schema.java:91
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle                     Caused by: java.sql.SQLSyntaxErrorException at SQLError.java:112
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle 
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle InfrastructureIntegrationTest > exposesReadinessWithoutDatabaseDetails() FAILED
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle     java.lang.IllegalStateException at DefaultCacheAwareContextLoaderDelegate.java:145
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle 
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle 12 tests completed, 12 failed
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle 
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle > Task :test FAILED
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle 
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle FAILURE: Build failed with an exception.
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle 
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle * What went wrong:
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle Execution failed for task ':test'.
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle > There were failing tests. See the report at: file://[생략]/build/reports/tests/test/index.html
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle 
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle * Try:
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle > Run with --scan to get full insights.
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle 
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle BUILD FAILED in 28s
+2026-11-05T22:07:37+09:00 [MYSQL-20261105-R1] Gradle 9 actionable tasks: 9 executed
+2026-11-05T22:07:39+09:00 [MYSQL-20261105-R1] 결과 {"run": "MYSQL-20261105-R1", "revision": "2f38a09f40e566122d44161b3e4749c73d607e12", "gradle_exit_code": 1, "tests": 12, "failures": 12, "errors": 0, "skipped": 0, "cleanup_success": true, "elapsed_seconds": 34.68}
+2026-11-05T22:07:39+09:00 [MYSQL-20261105-R1] 정리 테스트 DB 종료 완료

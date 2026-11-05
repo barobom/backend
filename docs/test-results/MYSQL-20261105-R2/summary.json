@@ -1,0 +1,11 @@
+{
+  "run": "MYSQL-20261105-R2",
+  "revision": "ae8dc7571949ae323dc2e387cc4d52d540a726de",
+  "gradle_exit_code": 0,
+  "tests": 12,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "cleanup_success": true,
+  "elapsed_seconds": 27.06
+}

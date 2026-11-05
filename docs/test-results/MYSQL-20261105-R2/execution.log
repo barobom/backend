@@ -1,0 +1,59 @@
+2026-11-05T22:07:58+09:00 [MYSQL-20261105-R2] 계획 목적=실제 MySQL 기반 빌드·통합 검증; 위치=로컬 Docker/Java 17; 명령=./gradlew clean build --no-daemon; 기준=모든 테스트 통과, 마이그레이션 성공, DB 컨테이너 종료
+2026-11-05T22:07:58+09:00 [MYSQL-20261105-R2] 환경 소스=ae8dc7571949ae323dc2e387cc4d52d540a726de; MySQL 8.4; 임시 DB 1개; 실제 사용자 정보=0건
+2026-11-05T22:07:58+09:00 [MYSQL-20261105-R2] 준비 격리 MySQL 컨테이너 시작
+2026-11-05T22:08:06+09:00 [MYSQL-20261105-R2] 준비 DB 접속 준비 완료; 임시 비밀번호는 환경 변수로만 전달
+2026-11-05T22:08:07+09:00 [MYSQL-20261105-R2] Gradle To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.5/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+2026-11-05T22:08:07+09:00 [MYSQL-20261105-R2] Gradle Daemon will be stopped at the end of the build
+2026-11-05T22:08:10+09:00 [MYSQL-20261105-R2] Gradle > Task :clean
+2026-11-05T22:08:11+09:00 [MYSQL-20261105-R2] Gradle > Task :compileJava
+2026-11-05T22:08:11+09:00 [MYSQL-20261105-R2] Gradle > Task :processResources
+2026-11-05T22:08:11+09:00 [MYSQL-20261105-R2] Gradle > Task :classes
+2026-11-05T22:08:11+09:00 [MYSQL-20261105-R2] Gradle > Task :resolveMainClassName
+2026-11-05T22:08:12+09:00 [MYSQL-20261105-R2] Gradle > Task :bootJar
+2026-11-05T22:08:12+09:00 [MYSQL-20261105-R2] Gradle > Task :jar
+2026-11-05T22:08:12+09:00 [MYSQL-20261105-R2] Gradle > Task :assemble
+2026-11-05T22:08:12+09:00 [MYSQL-20261105-R2] Gradle > Task :compileTestJava
+2026-11-05T22:08:12+09:00 [MYSQL-20261105-R2] Gradle > Task :processTestResources
+2026-11-05T22:08:12+09:00 [MYSQL-20261105-R2] Gradle > Task :testClasses
+2026-11-05T22:08:17+09:00 [MYSQL-20261105-R2] Gradle OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+2026-11-05T22:08:17+09:00 [MYSQL-20261105-R2] Gradle 
+2026-11-05T22:08:17+09:00 [MYSQL-20261105-R2] Gradle > Task :test
+2026-11-05T22:08:17+09:00 [MYSQL-20261105-R2] Gradle 
+2026-11-05T22:08:17+09:00 [MYSQL-20261105-R2] Gradle AuthIntegrationTest > rejectsExpiredOrWrongAudienceSignedTokens() PASSED
+2026-11-05T22:08:18+09:00 [MYSQL-20261105-R2] Gradle 
+2026-11-05T22:08:18+09:00 [MYSQL-20261105-R2] Gradle AuthIntegrationTest > cannotGrantHospitalRoleAtSignup() PASSED
+2026-11-05T22:08:19+09:00 [MYSQL-20261105-R2] Gradle 
+2026-11-05T22:08:19+09:00 [MYSQL-20261105-R2] Gradle AuthIntegrationTest > registersAndLogsInWithoutLeakingCredentials() PASSED
+2026-11-05T22:08:20+09:00 [MYSQL-20261105-R2] Gradle 
+2026-11-05T22:08:20+09:00 [MYSQL-20261105-R2] Gradle AuthIntegrationTest > hospitalNeedsBothRoleAndMatchingHospital() PASSED
+2026-11-05T22:08:20+09:00 [MYSQL-20261105-R2] Gradle 
+2026-11-05T22:08:20+09:00 [MYSQL-20261105-R2] Gradle AuthIntegrationTest > restrictsCorsAndExposesSwagger() PASSED
+2026-11-05T22:08:20+09:00 [MYSQL-20261105-R2] Gradle 
+2026-11-05T22:08:20+09:00 [MYSQL-20261105-R2] Gradle AuthIntegrationTest > rejectsInvalidPasswordByteLengthAndMalformedBody() PASSED
+2026-11-05T22:08:21+09:00 [MYSQL-20261105-R2] Gradle 
+2026-11-05T22:08:21+09:00 [MYSQL-20261105-R2] Gradle AuthIntegrationTest > wrongAndUnknownCredentialsHaveSamePublicError() PASSED
+2026-11-05T22:08:22+09:00 [MYSQL-20261105-R2] Gradle 
+2026-11-05T22:08:22+09:00 [MYSQL-20261105-R2] Gradle AuthIntegrationTest > rejectsCaseInsensitiveDuplicates() PASSED
+2026-11-05T22:08:23+09:00 [MYSQL-20261105-R2] Gradle 
+2026-11-05T22:08:23+09:00 [MYSQL-20261105-R2] Gradle AuthIntegrationTest > concurrentSignupCreatesExactlyOneAccount() PASSED
+2026-11-05T22:08:23+09:00 [MYSQL-20261105-R2] Gradle 
+2026-11-05T22:08:23+09:00 [MYSQL-20261105-R2] Gradle AuthIntegrationTest > requiresAuthenticationAndRejectsMalformedToken() PASSED
+2026-11-05T22:08:24+09:00 [MYSQL-20261105-R2] Gradle 
+2026-11-05T22:08:24+09:00 [MYSQL-20261105-R2] Gradle InfrastructureIntegrationTest > appliesFlywayMigrationToMySql() PASSED
+2026-11-05T22:08:24+09:00 [MYSQL-20261105-R2] Gradle 
+2026-11-05T22:08:24+09:00 [MYSQL-20261105-R2] Gradle InfrastructureIntegrationTest > exposesReadinessWithoutDatabaseDetails() PASSED
+2026-11-05T22:08:24+09:00 [MYSQL-20261105-R2] Gradle 
+2026-11-05T22:08:24+09:00 [MYSQL-20261105-R2] Gradle 2026-11-05T22:08:24.283+09:00  INFO 89971 --- [barobom-backend] [ionShutdownHook] j.LocalContainerEntityManagerFactoryBean : Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-11-05T22:08:24+09:00 [MYSQL-20261105-R2] Gradle 2026-11-05T22:08:24.286+09:00  INFO 89971 --- [barobom-backend] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-11-05T22:08:24+09:00 [MYSQL-20261105-R2] Gradle 2026-11-05T22:08:24.289+09:00  INFO 89971 --- [barobom-backend] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+2026-11-05T22:08:24+09:00 [MYSQL-20261105-R2] Gradle 2026-11-05T22:08:24.292+09:00  INFO 89971 --- [barobom-backend] [ionShutdownHook] j.LocalContainerEntityManagerFactoryBean : Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-11-05T22:08:24+09:00 [MYSQL-20261105-R2] Gradle 2026-11-05T22:08:24.292+09:00  INFO 89971 --- [barobom-backend] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Shutdown initiated...
+2026-11-05T22:08:24+09:00 [MYSQL-20261105-R2] Gradle 2026-11-05T22:08:24.293+09:00  INFO 89971 --- [barobom-backend] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Shutdown completed.
+2026-11-05T22:08:24+09:00 [MYSQL-20261105-R2] Gradle 
+2026-11-05T22:08:24+09:00 [MYSQL-20261105-R2] Gradle > Task :check
+2026-11-05T22:08:24+09:00 [MYSQL-20261105-R2] Gradle > Task :build
+2026-11-05T22:08:24+09:00 [MYSQL-20261105-R2] Gradle 
+2026-11-05T22:08:24+09:00 [MYSQL-20261105-R2] Gradle BUILD SUCCESSFUL in 17s
+2026-11-05T22:08:24+09:00 [MYSQL-20261105-R2] Gradle 9 actionable tasks: 9 executed
+2026-11-05T22:08:25+09:00 [MYSQL-20261105-R2] 결과 {"run": "MYSQL-20261105-R2", "revision": "ae8dc7571949ae323dc2e387cc4d52d540a726de", "gradle_exit_code": 0, "tests": 12, "failures": 0, "errors": 0, "skipped": 0, "cleanup_success": true, "elapsed_seconds": 27.06}
+2026-11-05T22:08:25+09:00 [MYSQL-20261105-R2] 정리 테스트 DB 종료 완료

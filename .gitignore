@@ -14,3 +14,7 @@ application-secret*
 
 # Ephemeral Google GitHub Actions identity material
 gha-creds-*.json
+docs/test-results/
+*.log
+summary.json
+deploy-result.json

@@ -30,11 +30,3 @@ jobs:
           name: application-${{ github.sha }}
           path: build/libs/barobom-backend.jar
           retention-days: 3
-      - name: Preserve redacted execution evidence
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: backend-evidence-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .local/test-results/
-          retention-days: 14
-          if-no-files-found: warn

@@ -1,19 +1,15 @@
 #!/usr/bin/env python3
-"""Run Gradle against a disposable MySQL database and redact before recording output."""
+"""Run Gradle against a disposable MySQL database and print redacted output to the console only."""
 from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo
-import base64,subprocess,os,secrets,sys,json,time,re,xml.etree.ElementTree as ET
+import base64,subprocess,os,secrets,sys,time,re,xml.etree.ElementTree as ET
 
 root=Path(__file__).resolve().parents[1]
 run=sys.argv[1]
-out=root/'.local'/'test-results'/run
-out.parent.mkdir(parents=True,exist_ok=True)
-out.mkdir(exist_ok=False)
 password=secrets.token_urlsafe(32)
 jwt_secret=base64.b64encode(secrets.token_bytes(48)).decode()
 container='barobom-test-'+secrets.token_hex(5)
-stream=(out/'execution.log').open('x')
 redactions=[password,jwt_secret,container,str(root)]
 def clean(text):
     for value in redactions:text=text.replace(value,'[생략]')
@@ -21,7 +17,7 @@ def clean(text):
     return text
 def log(kind,message):
     line=datetime.now(ZoneInfo('Asia/Seoul')).isoformat(timespec='seconds')+' ['+run+'] '+kind+' '+clean(str(message))
-    stream.write(line+'\n');stream.flush();print(line,flush=True)
+    print(line,flush=True)
 revision=subprocess.run(['git','rev-parse','HEAD'],cwd=root,capture_output=True,text=True,check=True).stdout.strip()
 log('계획','목적=실제 MySQL 기반 빌드·통합 검증; 위치=로컬 Docker/Java 17; 명령=./gradlew clean build --no-daemon; 기준=모든 테스트 통과, 마이그레이션 성공, DB 컨테이너 종료')
 log('환경','소스='+revision+'; MySQL 8.4; 임시 DB 1개; 실제 사용자 정보=0건')
@@ -56,9 +52,6 @@ finally:
     for f in (root/'build/test-results/test').glob('TEST-*.xml'):
         suite=ET.parse(f).getroot()
         tests+=int(suite.get('tests','0'));failures+=int(suite.get('failures','0'));errors+=int(suite.get('errors','0'));skipped+=int(suite.get('skipped','0'))
-    result={'run':run,'revision':revision,'gradle_exit_code':exit_code,'tests':tests,'failures':failures,'errors':errors,'skipped':skipped,'cleanup_success':cleanup,'elapsed_seconds':round(time.monotonic()-started,2)}
-    log('결과',json.dumps(result,ensure_ascii=False))
+    log('결과',f'테스트={tests}, 실패={failures}, 오류={errors}, 생략={skipped}, 종료 코드={exit_code}, 소요={time.monotonic()-started:.2f}초')
     log('정리','테스트 DB 종료 '+('완료' if cleanup else '미완료'))
-    (out/'summary.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
-    stream.close()
     if exit_code or failures or errors or tests == 0 or not cleanup:sys.exit(1)

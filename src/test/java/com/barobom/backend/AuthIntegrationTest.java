@@ -131,6 +131,15 @@ class AuthIntegrationTest {
                 .header("Access-Control-Request-Method","POST")).andExpect(status().isForbidden());
         mvc.perform(get("/v3/api-docs")).andExpect(status().isOk()).andExpect(jsonPath("$.paths['/api/v1/auth/signup']").exists());
     }
+    @Test void documentsBearerAndReturnsSafeProtocolErrors() throws Exception {
+        mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/me'].get.security[0].bearerAuth").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/signup'].post.responses['409']").exists());
+        mvc.perform(post("/api/v1/auth/signup").contentType(MediaType.TEXT_PLAIN).content("invalid"))
+                .andExpect(status().isUnsupportedMediaType()).andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
+        mvc.perform(put("/api/v1/auth/signup").header("Authorization","Bearer "+patientToken()))
+                .andExpect(status().isMethodNotAllowed()).andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
+    }
     @TestConfiguration static class ScopeConfig {
         @Bean ScopeController scopeController(HospitalAccess access) { return new ScopeController(access); }
     }

@@ -21,12 +21,12 @@ docker compose --env-file .env up -d db
 
 ## 검증
 
-테스트는 H2 대신 격리된 실제 MySQL을 사용합니다. `TEST_DATABASE_URL`, `TEST_DATABASE_USERNAME`,
-`TEST_DATABASE_PASSWORD`를 테스트 DB에 맞춘 다음 실행합니다.
+검증 스크립트가 격리된 MySQL 8.4와 임시 인증 값을 준비하고 빌드 후 DB를 정리합니다.
+실행 ID는 매번 다르게 지정합니다.
 
 ```bash
-./gradlew clean build
+python3 scripts/verify.py LOCAL-FOUNDATION-R1
 ```
 
 readiness는 DB 연결을 확인하지만 외부 응답에 DB 주소·사용자·상세 상태를 노출하지 않습니다.
-업무 테이블은 `barobom` 스키마에, Flyway 이력은 `public` 스키마에 유지합니다.
+앱 테이블과 Flyway 이력은 모두 MySQL의 `barobom` 데이터베이스에 유지합니다.

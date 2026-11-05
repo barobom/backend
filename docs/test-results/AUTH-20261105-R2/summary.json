@@ -1,0 +1,11 @@
+{
+  "run": "AUTH-20261105-R2",
+  "revision": "3446326d68d897694b94215313417db09ad8f317",
+  "gradle_exit_code": 1,
+  "tests": 12,
+  "failures": 1,
+  "errors": 0,
+  "skipped": 0,
+  "cleanup_success": true,
+  "elapsed_seconds": 19.53
+}

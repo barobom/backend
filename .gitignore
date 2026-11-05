@@ -1,0 +1,13 @@
+.gradle/
+build/
+.env
+.env.*
+!.env.example
+.local/
+.idea/
+*.iml
+.DS_Store
+*.pem
+*.key
+*credentials*.json
+application-secret*

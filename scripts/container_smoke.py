@@ -21,13 +21,13 @@ created=[];checks=0;passed=False;cleanup=True;started=time.monotonic()
 log('계획 목적=운영 이미지 HTTP/비루트 실행 검증; 위치=로컬 또는 CI Docker; 명령=python3 scripts/container_smoke.py RUN IMAGE; 기준=7개 검사 통과 및 모든 임시 자원 정리')
 try:
  docker('network','create',net);created.append(('network',net))
- docker('run','-d','--name',db,'--network',net,'--env','MYSQL_PASSWORD','--env','MYSQL_ROOT_PASSWORD','--env','MYSQL_USER=barobom_test','--env','MYSQL_DATABASE=barobom_test','mysql:8.4',env={**os.environ,'MYSQL_PASSWORD':password,'MYSQL_ROOT_PASSWORD':secrets.token_urlsafe(36)});created.append(('container',db))
+ docker('run','-d','--name',db,'--network',net,'--env','MYSQL_PASSWORD','--env','MYSQL_ROOT_PASSWORD','--env','MYSQL_USER=barobom_test','--env','MYSQL_DATABASE=barobom','mysql:8.4',env={**os.environ,'MYSQL_PASSWORD':password,'MYSQL_ROOT_PASSWORD':secrets.token_urlsafe(36)});created.append(('container',db))
  for _ in range(60):
-  r=subprocess.run(['docker','exec',db,'mysqladmin','ping','--silent'],capture_output=True)
+  r=subprocess.run(['docker','exec','--env','MYSQL_PWD',db,'mysql','--host=127.0.0.1','--user=barobom_test','--database=barobom','--execute=SELECT 1'],env={**os.environ,'MYSQL_PWD':password},capture_output=True)
   if r.returncode==0:break
   time.sleep(1)
  else:raise RuntimeError('Database readiness timeout')
- env={**os.environ,'DATABASE_URL':'jdbc:mysql://'+db+':3306/barobom_test?connectionTimeZone=UTC','DATABASE_USERNAME':'barobom_test','DATABASE_PASSWORD':password,'JWT_SECRET_BASE64':key}
+ env={**os.environ,'DATABASE_URL':'jdbc:mysql://'+db+':3306/barobom?connectionTimeZone=UTC','DATABASE_USERNAME':'barobom_test','DATABASE_PASSWORD':password,'JWT_SECRET_BASE64':key}
  docker('run','-d','--name',app,'--network',net,'-p','127.0.0.1::8080','--env','DATABASE_URL','--env','DATABASE_USERNAME','--env','DATABASE_PASSWORD','--env','JWT_SECRET_BASE64',image,env=env);created.append(('container',app))
  port=docker('port',app,'8080').rsplit(':',1)[1];base='http://127.0.0.1:'+port
  def request(path):

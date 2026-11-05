@@ -28,18 +28,18 @@ log('환경','소스='+revision+'; MySQL 8.4; 임시 DB 1개; 실제 사용자 �
 started=time.monotonic();created=False;exit_code=1;cleanup=False
 try:
     env={**os.environ,'MYSQL_PASSWORD':password,'MYSQL_ROOT_PASSWORD':secrets.token_urlsafe(36)}
-    command=['docker','run','--detach','--rm','--name',container,'--publish','127.0.0.1::3306','--env','MYSQL_PASSWORD','--env','MYSQL_ROOT_PASSWORD','--env','MYSQL_USER=barobom_test','--env','MYSQL_DATABASE=barobom_test','mysql:8.4']
+    command=['docker','run','--detach','--rm','--name',container,'--publish','127.0.0.1::3306','--env','MYSQL_PASSWORD','--env','MYSQL_ROOT_PASSWORD','--env','MYSQL_USER=barobom_test','--env','MYSQL_DATABASE=barobom','mysql:8.4']
     result=subprocess.run(command,env=env,capture_output=True,text=True,timeout=180)
     if result.returncode:raise RuntimeError('테스트 DB 생성 실패: '+clean(result.stderr[-1000:]))
     created=True;log('준비','격리 MySQL 컨테이너 시작')
     for attempt in range(60):
-        ready=subprocess.run(['docker','exec',container,'mysqladmin','ping','--silent'],capture_output=True,text=True)
+        ready=subprocess.run(['docker','exec','--env','MYSQL_PWD',container,'mysql','--host=127.0.0.1','--user=barobom_test','--database=barobom','--execute=SELECT 1'],env={**os.environ,'MYSQL_PWD':password},capture_output=True,text=True)
         if ready.returncode==0:break
         time.sleep(1)
     else:raise RuntimeError('DB 준비 제한 시간 초과')
     mapping=subprocess.run(['docker','port',container,'3306'],capture_output=True,text=True,check=True).stdout.strip()
     port=mapping.rsplit(':',1)[1]
-    env.update({'TEST_DATABASE_URL':'jdbc:mysql://127.0.0.1:'+port+'/barobom_test?connectionTimeZone=UTC','TEST_DATABASE_USERNAME':'barobom_test','TEST_DATABASE_PASSWORD':password,'TEST_JWT_SECRET_BASE64':jwt_secret})
+    env.update({'TEST_DATABASE_URL':'jdbc:mysql://127.0.0.1:'+port+'/barobom?connectionTimeZone=UTC','TEST_DATABASE_USERNAME':'barobom_test','TEST_DATABASE_PASSWORD':password,'TEST_JWT_SECRET_BASE64':jwt_secret})
     log('준비','DB 접속 준비 완료; 임시 비밀번호는 환경 변수로만 전달')
     p=subprocess.Popen(['./gradlew','clean','build','--no-daemon'],cwd=root,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1)
     for line in p.stdout:

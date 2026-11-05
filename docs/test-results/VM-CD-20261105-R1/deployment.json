@@ -1,0 +1,8 @@
+{
+  "commit": "dc824a1214480c9bb2b1e217b46b34548a6567cb",
+  "digest": "sha256:7f5a4d99d780900c177a786a4531730ea4b0d8abc105f11ca78543132a6fbe3f",
+  "https_checks": 4,
+  "ready": true,
+  "url": "https://barobom.34-22-92-131.sslip.io",
+  "target": "Compute Engine VM"
+}

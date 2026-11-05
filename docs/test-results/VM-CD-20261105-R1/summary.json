@@ -1,0 +1,22 @@
+{
+  "run": "VM-CD-20261105-R1",
+  "github_run": 42037380442,
+  "created_at": "2026-11-05T13:37:15Z",
+  "updated_at": "2026-11-05T13:42:27Z",
+  "status": "completed",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "name": "verify / verify",
+      "conclusion": "success",
+      "started_at": "2026-11-05T13:37:18Z",
+      "completed_at": "2026-11-05T13:39:39Z"
+    },
+    {
+      "name": "deploy",
+      "conclusion": "success",
+      "started_at": "2026-11-05T13:39:43Z",
+      "completed_at": "2026-11-05T13:42:26Z"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+2026-11-05T22:39:07+09:00 [IMAGE-42037380442-1] 계획 목적=운영 이미지 HTTP/비루트 실행 검증; 위치=로컬 또는 CI Docker; 명령=python3 scripts/container_smoke.py RUN IMAGE; 기준=7개 검사 통과 및 모든 임시 자원 정리
+2026-11-05T22:39:26+09:00 [IMAGE-42037380442-1] 통과 HTTP /actuator/health/readiness status=200
+2026-11-05T22:39:26+09:00 [IMAGE-42037380442-1] 통과 HTTP /actuator/health/liveness status=200
+2026-11-05T22:39:26+09:00 [IMAGE-42037380442-1] 통과 HTTP /api/v1/system/info status=200
+2026-11-05T22:39:26+09:00 [IMAGE-42037380442-1] 통과 HTTP /api/v1/auth/me status=401
+2026-11-05T22:39:26+09:00 [IMAGE-42037380442-1] 통과 HTTP /v3/api-docs status=200
+2026-11-05T22:39:26+09:00 [IMAGE-42037380442-1] 통과 HTTP /swagger-ui/index.html status=200
+2026-11-05T22:39:26+09:00 [IMAGE-42037380442-1] 통과 실행 UID:GID=10001:10001
+2026-11-05T22:39:27+09:00 [IMAGE-42037380442-1] 결과 {"run": "IMAGE-42037380442-1", "checks": 7, "passed": true, "cleanup_success": true, "elapsed_seconds": 20.18}

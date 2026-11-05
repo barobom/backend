@@ -1,0 +1,8 @@
+{
+  "run": "EXTERNAL-CONTRACT-20261105-R1",
+  "checks": 6,
+  "passed": true,
+  "elapsed_seconds": 0.51,
+  "environment": "Public Compute Engine HTTPS",
+  "fixture_records_created": 0
+}

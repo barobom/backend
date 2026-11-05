@@ -1,0 +1,11 @@
+{
+  "run": "CI-42037380442-1",
+  "revision": "dc824a1214480c9bb2b1e217b46b34548a6567cb",
+  "gradle_exit_code": 0,
+  "tests": 14,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "cleanup_success": true,
+  "elapsed_seconds": 95.76
+}

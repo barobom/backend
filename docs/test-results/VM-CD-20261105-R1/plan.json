@@ -1,0 +1,14 @@
+{
+  "run": "VM-CD-20261105-R1",
+  "github_run": 42037380442,
+  "source": "dc824a1214480c9bb2b1e217b46b34548a6567cb",
+  "location": "GitHub Actions + GCP Compute Engine development VM",
+  "method": "push release/dev -> MySQL integration build -> image checks -> OIDC/IAP VM deployment -> public HTTPS",
+  "success_criteria": {
+    "integration_tests": 14,
+    "image_checks": 7,
+    "https_checks": 4,
+    "db_readiness": "UP"
+  },
+  "recorded_at": "2026-11-05T22:38:50.010329+09:00"
+}

@@ -1,0 +1,9 @@
+spring:
+  config:
+    import: ""
+  datasource:
+    url: ${TEST_DATABASE_URL}
+    username: ${TEST_DATABASE_USERNAME}
+    password: ${TEST_DATABASE_PASSWORD}
+    hikari:
+      maximum-pool-size: 3

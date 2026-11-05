@@ -36,7 +36,7 @@ public class AuthService {
         } catch (DataIntegrityViolationException e) {
             Throwable cause = e;
             while (cause != null) {
-                if (cause instanceof java.sql.SQLException sql && "23505".equals(sql.getSQLState())) {
+                if (cause instanceof java.sql.SQLException sql && "23000".equals(sql.getSQLState()) && sql.getErrorCode() == 1062) {
                     throw new ApiException(HttpStatus.CONFLICT, "EMAIL_EXISTS", "이미 사용 중인 이메일입니다.");
                 }
                 cause = cause.getCause();

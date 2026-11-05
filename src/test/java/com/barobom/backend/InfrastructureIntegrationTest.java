@@ -13,7 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** Verifies the real PostgreSQL migration and public readiness contract without an in-memory substitute. */
+/** Verifies the real MySQL migration and public readiness contract without an in-memory substitute. */
 @SpringBootTest
 @AutoConfigureMockMvc(print = org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint.NONE)
 @ActiveProfiles("test")
@@ -22,13 +22,13 @@ class InfrastructureIntegrationTest {
     @Autowired MockMvc mvc;
 
     @Test
-    void appliesFlywayMigrationToPostgreSql() {
-        assertThat(jdbc.queryForObject("select version()", String.class)).startsWith("PostgreSQL");
+    void appliesFlywayMigrationToMySql() {
+        assertThat(jdbc.queryForObject("select version()", String.class)).startsWith("8.4.");
         assertThat(jdbc.queryForObject(
                 "select count(*) from information_schema.schemata where schema_name = 'barobom'",
                 Integer.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject(
-                "select count(*) from public.flyway_schema_history where success", Integer.class))
+                "select count(*) from barobom.flyway_schema_history where success", Integer.class))
                 .isGreaterThanOrEqualTo(1);
     }
 

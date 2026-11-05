@@ -1,19 +1,20 @@
 name: barobom-local
 services:
   db:
-    image: postgres:17
+    image: mysql:8.4
     environment:
-      POSTGRES_DB: barobom
-      POSTGRES_USER: barobom
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Generate .env before starting PostgreSQL}
+      MYSQL_DATABASE: barobom
+      MYSQL_USER: barobom
+      MYSQL_PASSWORD: ${DATABASE_PASSWORD:?Generate .env using scripts/dev_env.py}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Generate .env using scripts/dev_env.py}
     ports:
-      - "127.0.0.1:${LOCAL_POSTGRES_PORT:-55440}:5432"
+      - "127.0.0.1:${LOCAL_MYSQL_PORT:-53306}:3306"
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U barobom -d barobom"]
+      test: [CMD, mysqladmin, ping, --silent]
       interval: 3s
       timeout: 3s
-      retries: 20
+      retries: 30
 volumes:
-  postgres-data:
+  mysql-data:

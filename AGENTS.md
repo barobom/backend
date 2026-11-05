@@ -1,6 +1,6 @@
 # 바로봄 백엔드 작업 규칙
 
-- Java 17, Spring Boot, Gradle Wrapper, PostgreSQL, Flyway를 사용한다.
+- Java 17, Spring Boot, Gradle Wrapper, MySQL, Flyway를 사용한다.
 - 변경은 기능별 브랜치와 PR로 분리하고, 각 커밋은 독립적으로 설명 가능한 크기로 유지한다.
 - main에는 기능 변경을 직접 push하지 않는다. 강제 push, amend, 검증 우회는 하지 않는다.
 - 새 클래스·레코드에는 역할과 경계를 설명하는 주석을 작성한다.

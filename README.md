@@ -22,7 +22,7 @@ docker compose --env-file .env up -d db
 ## 검증
 
 검증 스크립트가 격리된 MySQL 8.4와 임시 인증 값을 준비하고 빌드 후 DB를 정리합니다.
-실행 ID는 매번 다르게 지정합니다.
+실행 ID는 콘솔에서 해당 실행을 구분하는 표식입니다. 결과 파일은 별도로 저장하지 않습니다.
 
 ```bash
 python3 scripts/verify.py LOCAL-FOUNDATION-R1

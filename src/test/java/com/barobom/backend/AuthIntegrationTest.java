@@ -34,6 +34,8 @@ class AuthIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired JwtEncoder encoder;
+    @Autowired @org.springframework.beans.factory.annotation.Qualifier("requestMappingHandlerMapping")
+    org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping mappings;
     private static final String PASSWORD = UUID.randomUUID().toString();
     private String email() { return UUID.randomUUID() + "@example.invalid"; }
     private MockHttpServletRequestBuilder body(String route, Map<String, ?> value) throws Exception {
@@ -139,6 +141,18 @@ class AuthIntegrationTest {
                 .andExpect(status().isUnsupportedMediaType()).andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
         mvc.perform(put("/api/v1/auth/signup").header("Authorization","Bearer "+patientToken()))
                 .andExpect(status().isMethodNotAllowed()).andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
+    }
+    @Test void exposesDraftWithoutRegisteringBusinessRoutes() throws Exception {
+        MvcResult response=mvc.perform(get("/contracts/mvp-openapi-draft.json")).andExpect(status().isOk()).andReturn();
+        JsonNode contract=json.readTree(response.getResponse().getContentAsByteArray());
+        assertThat(contract.path("servers").get(0).path("url").asText().endsWith(".invalid")).isTrue();
+        var paths=contract.path("paths").fields();
+        while(paths.hasNext()) {
+            var path=paths.next();
+            assertThat(mappings.getHandlerMethods().keySet().stream()
+                    .anyMatch(mapping->mapping.getPatternValues().contains(path.getKey()))).isFalse();
+            for(JsonNode operation:path.getValue()) assertThat(operation.path("x-implementation-status").asText()).isEqualTo("PLANNED");
+        }
     }
     @TestConfiguration static class ScopeConfig {
         @Bean ScopeController scopeController(HospitalAccess access) { return new ScopeController(access); }

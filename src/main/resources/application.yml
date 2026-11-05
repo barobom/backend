@@ -64,3 +64,9 @@ app:
 springdoc:
   swagger-ui:
     persist-authorization: false
+    urls:
+      - name: 현재 실행 API
+        url: /v3/api-docs
+      - name: 업무 API 설계 초안 (미구현)
+        url: /contracts/mvp-openapi-draft.json
+    urls-primary-name: 현재 실행 API

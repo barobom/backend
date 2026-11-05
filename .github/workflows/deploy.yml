@@ -39,10 +39,3 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v3
       - name: Deploy immutable image and check HTTPS
         run: python3 scripts/gcp/deploy.py
-      - name: Preserve safe deployment result
-        if: success()
-        uses: actions/upload-artifact@v7
-        with:
-          name: deployment-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .local/deploy-result.json
-          retention-days: 14

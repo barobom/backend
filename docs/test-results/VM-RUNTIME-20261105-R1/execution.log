@@ -1,9 +1,0 @@
-2026-11-05T22:48:06+09:00 [VM-RUNTIME-20261105-R1] 계획: 실제 VM의 서비스 3개·비루트 UID·MySQL 버전·마이그레이션·기동 로그 총 7개 검사; 위치=소유자 IAP SSH; 기준=3개 running, DB healthy, UID 10001, MySQL 8.4, 마이그레이션 2개 이상 및 시작 로그 확인
-2026-11-05T22:48:11+09:00 [VM-RUNTIME-20261105-R1] 통과 서비스=app; 상태=running
-2026-11-05T22:48:11+09:00 [VM-RUNTIME-20261105-R1] 통과 서비스=db; 상태=running; health=healthy
-2026-11-05T22:48:11+09:00 [VM-RUNTIME-20261105-R1] 통과 서비스=caddy; 상태=running
-2026-11-05T22:48:18+09:00 [VM-RUNTIME-20261105-R1] 통과 앱 UID=10001
-2026-11-05T22:48:22+09:00 [VM-RUNTIME-20261105-R1] 통과 실제 DB 버전=8.4.13
-2026-11-05T22:48:22+09:00 [VM-RUNTIME-20261105-R1] 통과 Flyway 성공 이력=2개; 계정 수=0개 (개인정보 원문 조회 없음)
-2026-11-05T22:48:27+09:00 [VM-RUNTIME-20261105-R1] 통과 최근 최대 100줄 기동 로그 확인; 앱 시작=18.266초; 관측 ERROR=0개; 원문 로그는 식별자 보호를 위해 기록하지 않음
-2026-11-05T22:48:27+09:00 [VM-RUNTIME-20261105-R1] 결과 {"run": "VM-RUNTIME-20261105-R1", "passed": true, "mysql_version": "8.4.13", "successful_migrations": 2, "account_count": 0, "app_uid": 10001, "startup_seconds": 18.266, "observed_error_lines": 0, "checks": 7, "elapsed_seconds": 23.94, "local_temporary_ssh_key_removed": true, "fixture_records_created": 0}

@@ -50,6 +50,4 @@ for path in ['/actuator/health/readiness','/api/v1/system/info','/v3/api-docs','
    if attempt==29:raise RuntimeError('HTTPS verification failed at '+path) from None
    time.sleep(3)
  checks+=1;print('HTTPS passed '+path,flush=True)
-out=root/'.local/deploy-result.json';out.parent.mkdir(exist_ok=True)
-out.write_text(json.dumps({'commit':sha,'digest':digest,'https_checks':checks,'ready':True,'url':url,'target':'Compute Engine VM'},indent=2)+'\n')
 print('Deployment verified; HTTPS checks='+str(checks),flush=True)

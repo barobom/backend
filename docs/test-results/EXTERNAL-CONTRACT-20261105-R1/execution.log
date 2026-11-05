@@ -1,8 +1,0 @@
-2026-11-05T22:44:26+09:00 [EXTERNAL-CONTRACT-20261105-R1] 계획: 외부 HTTPS 클라이언트에서 Swagger 문서 선택·미구현 계약·인증 오류·CORS 2종·HTTP 리다이렉트 총 6개 검사; 모든 HTTPS는 기본 CA 및 호스트 검증 사용
-2026-11-05T22:44:26+09:00 [EXTERNAL-CONTRACT-20261105-R1] 통과 Swagger 현재 API/미구현 계약 2개 문서 선택
-2026-11-05T22:44:26+09:00 [EXTERNAL-CONTRACT-20261105-R1] 통과 업무 계약 18개 PLANNED 및 실행 불가 설계 서버
-2026-11-05T22:44:26+09:00 [EXTERNAL-CONTRACT-20261105-R1] 통과 미인증 401 및 안전 오류/요청 ID
-2026-11-05T22:44:26+09:00 [EXTERNAL-CONTRACT-20261105-R1] 통과 허용한 프론트 출처 preflight 200
-2026-11-05T22:44:26+09:00 [EXTERNAL-CONTRACT-20261105-R1] 통과 허용하지 않은 출처 preflight 403
-2026-11-05T22:44:26+09:00 [EXTERNAL-CONTRACT-20261105-R1] 통과 HTTP에서 올바른 HTTPS 주소로 308 리다이렉트
-2026-11-05T22:44:26+09:00 [EXTERNAL-CONTRACT-20261105-R1] 결과 {"run": "EXTERNAL-CONTRACT-20261105-R1", "checks": 6, "passed": true, "elapsed_seconds": 0.51, "environment": "Public Compute Engine HTTPS", "fixture_records_created": 0}

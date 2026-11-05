@@ -1,7 +1,0 @@
-{
-  "run": "MYSQL-IMAGE-20261105-R1",
-  "checks": 7,
-  "passed": true,
-  "cleanup_success": true,
-  "elapsed_seconds": 30.68
-}

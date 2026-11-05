@@ -48,6 +48,8 @@ management:
           include: readinessState,db
 logging:
   level:
+    org.flywaydb: WARN
+    com.google.cloud.sql: WARN
     org.hibernate.SQL: WARN
     org.hibernate.orm.jdbc.bind: OFF
     org.hibernate.engine.jdbc.spi.SqlExceptionHelper: OFF

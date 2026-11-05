@@ -10,10 +10,11 @@ if target.exists():
     print("기존 .env를 유지합니다.")
 else:
     values = [
-        "DATABASE_URL=jdbc:postgresql://localhost:55440/barobom",
+        "DATABASE_URL=jdbc:mysql://localhost:53306/barobom?connectionTimeZone=UTC",
         "DATABASE_USERNAME=barobom",
         "DATABASE_PASSWORD=" + secrets.token_urlsafe(36),
-        "LOCAL_POSTGRES_PORT=55440",
+        "LOCAL_MYSQL_PORT=53306",
+        "MYSQL_ROOT_PASSWORD=" + secrets.token_urlsafe(36),
     ]
     descriptor = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     with os.fdopen(descriptor, "w") as output:

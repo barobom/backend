@@ -34,6 +34,8 @@ for short in ['barobom-runtime','barobom-deployer']:
 cloud('VM 이미지 읽기 권한','artifacts','repositories','add-iam-policy-binding','barobom','--location='+region,'--member=serviceAccount:'+runtime,'--role=roles/artifactregistry.reader')
 for role in ['roles/compute.viewer','roles/compute.osAdminLogin','roles/iap.tunnelResourceAccessor']:
  cloud('배포 계정 IAP·OS Login 권한','projects','add-iam-policy-binding',project,'--member=serviceAccount:'+deployer,'--role='+role)
+for role in ['roles/compute.osAdminLogin','roles/iap.tunnelResourceAccessor']:
+ cloud('담당자 IAP·OS Login 권한','projects','add-iam-policy-binding',project,'--member=user:'+args.account,'--role='+role)
 cloud('이미지 저장소 쓰기 권한','artifacts','repositories','add-iam-policy-binding','barobom','--location='+region,'--member=serviceAccount:'+deployer,'--role=roles/artifactregistry.writer')
 cloud('실행 계정 지정 권한','iam','service-accounts','add-iam-policy-binding',runtime,'--member=serviceAccount:'+deployer,'--role=roles/iam.serviceAccountUser')
 ensure('OIDC pool 생성',['iam','workload-identity-pools','describe','github','--location=global'],['iam','workload-identity-pools','create','github','--location=global','--display-name=GitHub Actions'])

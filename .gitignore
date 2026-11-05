@@ -11,3 +11,6 @@ build/
 *.key
 *credentials*.json
 application-secret*
+
+# Ephemeral Google GitHub Actions identity material
+gha-creds-*.json

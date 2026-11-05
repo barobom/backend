@@ -2,7 +2,8 @@ name: Backend CI
 on:
   pull_request:
   push:
-    branches: [main, 'feature/**', release/dev]
+    branches: ['feature/**']
+  workflow_call:
 permissions:
   contents: read
 concurrency:
@@ -25,6 +26,12 @@ jobs:
         run: docker build --tag barobom-ci:${{ github.sha }} .
       - name: Check production image
         run: python3 scripts/container_smoke.py IMAGE-${{ github.run_id }}-${{ github.run_attempt }} barobom-ci:${{ github.sha }}
+      - name: Save verified application
+        uses: actions/upload-artifact@v7
+        with:
+          name: application-${{ github.sha }}
+          path: build/libs/barobom-backend.jar
+          retention-days: 3
       - name: Preserve redacted execution evidence
         if: always()
         uses: actions/upload-artifact@v7

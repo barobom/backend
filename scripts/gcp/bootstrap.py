@@ -60,20 +60,20 @@ def secret(name,value=None):
  return base64.b64decode(result['payload']['data']).decode()
 
 secret('barobom-jwt-key',base64.b64encode(secrets.token_bytes(48)).decode())
-secret('barobom-database-url','jdbc:postgresql:///barobom?cloudSqlInstance='+project+':'+region+':barobom-postgres&socketFactory=com.google.cloud.sql.postgres.SocketFactory&cloudSqlRefreshStrategy=lazy')
+secret('barobom-database-url','jdbc:mysql:///barobom?cloudSqlInstance='+project+':'+region+':barobom-mysql&socketFactory=com.google.cloud.sql.mysql.SocketFactory&cloudSqlRefreshStrategy=lazy&connectionTimeZone=UTC')
 password=secret('barobom-database-password')
 
 if not args.skip_database:
- instance=cloud('','sql','instances','describe','barobom-postgres',optional=True)
+ instance=cloud('','sql','instances','describe','barobom-mysql',optional=True)
  if instance is None:
-  cloud('소규모 개발 DB 생성 요청','sql','instances','create','barobom-postgres','--database-version=POSTGRES_17','--edition=ENTERPRISE','--tier=db-f1-micro','--region='+region,'--storage-size=10','--storage-type=SSD','--no-storage-auto-increase','--backup-start-time=18:00','--retained-backups-count=3','--availability-type=zonal','--deletion-protection','--async')
-  instance=cloud('','sql','instances','describe','barobom-postgres')
+  cloud('소규모 개발 DB 생성 요청','sql','instances','create','barobom-mysql','--database-version=MYSQL_8_4','--edition=ENTERPRISE','--tier=db-f1-micro','--region='+region,'--storage-size=10','--storage-type=SSD','--no-storage-auto-increase','--backup-start-time=18:00','--retained-backups-count=3','--availability-type=zonal','--deletion-protection','--async')
+  instance=cloud('','sql','instances','describe','barobom-mysql')
  if instance.get('state')!='RUNNABLE':raise RuntimeError('Database is still provisioning; rerun after it becomes RUNNABLE')
- databases=cloud('','sql','databases','list','--instance=barobom-postgres')
- if not any(db.get('name')=='barobom' for db in databases):cloud('앱 DB 생성','sql','databases','create','barobom','--instance=barobom-postgres')
- users=cloud('','sql','users','list','--instance=barobom-postgres')
+ databases=cloud('','sql','databases','list','--instance=barobom-mysql')
+ if not any(db.get('name')=='barobom' for db in databases):cloud('앱 DB 생성','sql','databases','create','barobom','--instance=barobom-mysql')
+ users=cloud('','sql','users','list','--instance=barobom-mysql')
  if not any(user.get('name')=='barobom_app' for user in users):
-  api('POST','https://sqladmin.googleapis.com/sql/v1beta4/projects/'+project+'/instances/barobom-postgres/users',{'name':'barobom_app','password':password,'type':'BUILT_IN'})
+  api('POST','https://sqladmin.googleapis.com/sql/v1beta4/projects/'+project+'/instances/barobom-mysql/users',{'name':'barobom_app','host':'%','password':password,'type':'BUILT_IN'})
   print('DB 사용자 생성 요청 완료 (비밀번호는 Secret Manager에서만 읽음)',flush=True)
 
 gh('환경 생성','api','--method','PUT','repos/'+args.repo+'/environments/development')

@@ -1,0 +1,11 @@
+{
+  "run": "AUTH-MYSQL-20261105-R1",
+  "revision": "be157799066d045046cc405d8ab00fcb0469268f",
+  "gradle_exit_code": 0,
+  "tests": 12,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "cleanup_success": true,
+  "elapsed_seconds": 26.26
+}

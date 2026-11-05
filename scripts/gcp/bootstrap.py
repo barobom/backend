@@ -74,10 +74,6 @@ address=cloud('','compute','addresses','describe','barobom-ip','--region='+regio
 domain='barobom.'+address['address'].replace('.','-')+'.sslip.io'
 startup=Path(__file__).resolve().parents[2]/'deploy/vm/startup.sh'
 ensure('소형 개발 VM 생성',['compute','instances','describe','barobom-dev','--zone='+args.zone],['compute','instances','create','barobom-dev','--zone='+args.zone,'--machine-type=e2-small','--image-family=debian-12','--image-project=debian-cloud','--boot-disk-size=20GB','--boot-disk-type=pd-balanced','--network=barobom-network','--subnet=barobom-subnet','--address='+address['address'],'--tags=barobom-web,barobom-ssh','--service-account='+runtime,'--scopes=cloud-platform','--metadata=enable-oslogin=TRUE,block-project-ssh-keys=TRUE,barobom-domain='+domain,'--metadata-from-file=startup-script='+str(startup),'--shielded-secure-boot','--deletion-protection'])
-# Remove privileges that belonged only to the unused managed runtime.
-cloud('','projects','remove-iam-policy-binding',project,'--member=serviceAccount:'+runtime,'--role=roles/cloudsql.client',optional=True)
-cloud('','projects','remove-iam-policy-binding',project,'--member=serviceAccount:'+deployer,'--role=roles/run.developer',optional=True)
-
 gh('환경 생성','api','--method','PUT','repos/'+args.repo+'/environments/development')
 for name,value in {'GCP_PROJECT_ID':project,'GCP_REGION':region,'GCP_ZONE':args.zone,'GCP_VM_NAME':'barobom-dev','GCP_API_BASE_URL':'https://'+domain,'GCP_RUNTIME_SERVICE_ACCOUNT':runtime,'GCP_DEPLOY_SERVICE_ACCOUNT':deployer,'GCP_WIF_PROVIDER':'projects/'+number+'/locations/global/workloadIdentityPools/github/providers/github'}.items():
  gh('환경 설정','secret','set',name,'--repo',args.repo,'--env','development',input=value)

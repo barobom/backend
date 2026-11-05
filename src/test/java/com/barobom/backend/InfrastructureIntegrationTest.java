@@ -15,7 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /** Verifies the real PostgreSQL migration and public readiness contract without an in-memory substitute. */
 @SpringBootTest
-@AutoConfigureMockMvc
+@AutoConfigureMockMvc(print = org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint.NONE)
 @ActiveProfiles("test")
 class InfrastructureIntegrationTest {
     @Autowired JdbcTemplate jdbc;

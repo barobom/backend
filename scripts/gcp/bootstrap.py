@@ -69,7 +69,8 @@ ensure('전용 VPC 생성',['compute','networks','describe','barobom-network'],[
 ensure('전용 subnet 생성',['compute','networks','subnets','describe','barobom-subnet','--region='+region],['compute','networks','subnets','create','barobom-subnet','--network=barobom-network','--range=10.53.0.0/24','--region='+region])
 for name,ports,sources,tags in [('barobom-web','tcp:80,tcp:443','0.0.0.0/0','barobom-web'),('barobom-iap-ssh','tcp:22','35.235.240.0/20','barobom-ssh')]:
  ensure('방화벽 제한 설정',['compute','firewall-rules','describe',name],['compute','firewall-rules','create',name,'--network=barobom-network','--allow='+ports,'--source-ranges='+sources,'--target-tags='+tags])
-address=ensure('고정 공개 주소 생성',['compute','addresses','describe','barobom-ip','--region='+region],['compute','addresses','create','barobom-ip','--region='+region])
+ensure('고정 공개 주소 생성',['compute','addresses','describe','barobom-ip','--region='+region],['compute','addresses','create','barobom-ip','--region='+region])
+address=cloud('','compute','addresses','describe','barobom-ip','--region='+region)
 domain='barobom.'+address['address'].replace('.','-')+'.sslip.io'
 startup=Path(__file__).resolve().parents[2]/'deploy/vm/startup.sh'
 ensure('소형 개발 VM 생성',['compute','instances','describe','barobom-dev','--zone='+args.zone],['compute','instances','create','barobom-dev','--zone='+args.zone,'--machine-type=e2-small','--image-family=debian-12','--image-project=debian-cloud','--boot-disk-size=20GB','--boot-disk-type=pd-balanced','--network=barobom-network','--subnet=barobom-subnet','--address='+address['address'],'--tags=barobom-web,barobom-ssh','--service-account='+runtime,'--scopes=cloud-platform','--metadata=enable-oslogin=TRUE,block-project-ssh-keys=TRUE,barobom-domain='+domain,'--metadata-from-file=startup-script='+str(startup),'--shielded-secure-boot','--deletion-protection'])

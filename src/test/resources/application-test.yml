@@ -7,3 +7,7 @@ spring:
     password: ${TEST_DATABASE_PASSWORD}
     hikari:
       maximum-pool-size: 3
+
+app:
+  jwt:
+    secret: ${TEST_JWT_SECRET_BASE64}

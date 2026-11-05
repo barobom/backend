@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Create a private local development configuration without printing credential values."""
+import base64
 import os
 from pathlib import Path
 import secrets
@@ -14,6 +15,7 @@ else:
         "DATABASE_USERNAME=barobom",
         "DATABASE_PASSWORD=" + secrets.token_urlsafe(36),
         "LOCAL_POSTGRES_PORT=55440",
+        "JWT_SECRET_BASE64=" + base64.b64encode(secrets.token_bytes(48)).decode(),
     ]
     descriptor = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     with os.fdopen(descriptor, "w") as output:

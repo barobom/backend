@@ -1,36 +1,55 @@
 #!/usr/bin/env python3
-"""Deploy a tested JAR by immutable image digest without printing internal identifiers or credentials."""
+"""Publish an immutable image and activate it on the development VM through IAP/OS Login."""
 from pathlib import Path
-import argparse,json,os,subprocess,tempfile,urllib.request,time
+import argparse,json,os,shlex,shutil,subprocess,tempfile,time,urllib.request
 
-p=argparse.ArgumentParser();p.add_argument('--account');p.add_argument('--public',action='store_true',help='Owner-only initial public endpoint setup')
-a=p.parse_args();project=os.environ['GCP_PROJECT_ID'];region=os.environ.get('GCP_REGION','asia-northeast3');runtime=os.environ['GCP_RUNTIME_SERVICE_ACCOUNT']
+p=argparse.ArgumentParser();p.add_argument('--account');a=p.parse_args()
+project=os.environ['GCP_PROJECT_ID'];region=os.environ.get('GCP_REGION','asia-northeast3')
+zone=os.environ['GCP_ZONE'];vm=os.environ['GCP_VM_NAME'];url=os.environ['GCP_API_BASE_URL']
 root=Path(__file__).resolve().parents[2];sha=subprocess.run(['git','rev-parse','HEAD'],capture_output=True,text=True,check=True,cwd=root).stdout.strip()
 image=region+'-docker.pkg.dev/'+project+'/barobom/backend:'+sha
 account=['--account='+a.account] if a.account else []
-def run(label,cmd,env=None,input=None):
+def run(label,cmd,env=None,input=None,optional=False):
  r=subprocess.run(cmd,cwd=root,env=env,input=input,capture_output=True,text=True,timeout=900)
- if r.returncode:raise RuntimeError(label+' failed; command output omitted to protect deployment identifiers')
- print(label+' 완료',flush=True);return r.stdout
+ if r.returncode:
+  if optional:return None
+  raise RuntimeError(label+' failed (exit='+str(r.returncode)+'); raw output omitted')
+ if label:print(label+' completed',flush=True)
+ return r.stdout
 
-def cloud(label,*cmd):return run(label,['gcloud',*cmd,'--project='+project,'--quiet','--format=json',*account])
+def cloud(label,*cmd,optional=False):return run(label,['gcloud',*cmd,'--project='+project,'--quiet','--format=json',*account],optional=optional)
+original=Path(os.environ.get('DOCKER_CONFIG',str(Path.home()/'.docker')))
+host=run('',['docker','context','inspect','--format={{.Endpoints.docker.Host}}']).strip()
 with tempfile.TemporaryDirectory(prefix='barobom-docker-') as config:
- token=run('단기 레지스트리 인증',['gcloud','auth','print-access-token',*account]).strip()
- env={**os.environ,'DOCKER_CONFIG':config}
- run('이미지 저장소 로그인',['docker','login','--username','oauth2accesstoken','--password-stdin',region+'-docker.pkg.dev'],env=env,input=token)
- run('컨테이너 빌드·등록',['docker','buildx','build','--platform','linux/amd64','--tag',image,'--push','.'],env=env)
-result=json.loads(cloud('이미지 digest 확인','artifacts','docker','images','describe',image))
+ plugins=original/'cli-plugins'
+ if plugins.is_dir():shutil.copytree(plugins,Path(config)/'cli-plugins',symlinks=True)
+ token=run('Short-lived registry authentication',['gcloud','auth','print-access-token',*account]).strip()
+ env={**os.environ,'DOCKER_CONFIG':config,'DOCKER_HOST':host}
+ run('Registry login',['docker','login','--username','oauth2accesstoken','--password-stdin',region+'-docker.pkg.dev'],env=env,input=token)
+ run('Build and publish image',['docker','buildx','build','--platform','linux/amd64','--tag',image,'--push','.'],env=env)
+result=json.loads(cloud('Resolve image digest','artifacts','docker','images','describe',image))
 digest=result['image_summary']['digest'];reference=image.rsplit(':',1)[0]+'@'+digest
-flags=['run','deploy','barobom-api','--image='+reference,'--region='+region,'--service-account='+runtime,'--port=8080','--cpu=1','--memory=768Mi','--min=0','--max=1','--concurrency=20','--timeout=60','--execution-environment=gen2','--set-env-vars=^|^SPRING_PROFILES_ACTIVE=prod|DATABASE_USERNAME=barobom_app|CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173','--set-secrets=DATABASE_URL=barobom-database-url:1,DATABASE_PASSWORD=barobom-database-password:1,JWT_SECRET_BASE64=barobom-jwt-key:1','--startup-probe=httpGet.path=/actuator/health/readiness,httpGet.port=8080,initialDelaySeconds=0,periodSeconds=5,timeoutSeconds=5,failureThreshold=48','--liveness-probe=httpGet.path=/actuator/health/liveness,httpGet.port=8080,periodSeconds=30,timeoutSeconds=5,failureThreshold=3','--labels=app=barobom,commit='+sha]
-if a.public:flags.append('--allow-unauthenticated')
-service=json.loads(cloud('Cloud Run 리비전 배포',*flags));url=service['status']['url']
-ready=service.get('status',{}).get('latestReadyRevisionName');created=service.get('status',{}).get('latestCreatedRevisionName')
-if not ready or ready!=created:raise RuntimeError('New revision is not ready')
+ssh=['compute','ssh',vm,'--zone='+zone,'--tunnel-through-iap','--ssh-key-expire-after=10m']
+for attempt in range(30):
+ if cloud('',*ssh,'--command=sudo test -f /opt/barobom/private/ready',optional=True) is not None:break
+ print('Waiting for VM startup/IAP readiness; attempt='+str(attempt+1),flush=True);time.sleep(5)
+else:raise RuntimeError('VM bootstrap/IAP readiness timeout')
+target='/tmp/barobom-release-'+sha[:12]
+cloud('Prepare release directory',*ssh,'--command=mkdir -p '+shlex.quote(target))
+cloud('Transfer reviewed deployment files','compute','scp','--recurse','--zone='+zone,'--tunnel-through-iap','deploy/vm',vm+':'+target+'/')
+cloud('Activate VM application',*ssh,'--command=sudo python3 '+shlex.quote(target+'/vm/activate.py')+' --image '+shlex.quote(reference))
 checks=0
 for path in ['/actuator/health/readiness','/api/v1/system/info','/v3/api-docs','/swagger-ui/index.html']:
- with urllib.request.urlopen(url+path,timeout=60) as response:
-  if response.status!=200:raise RuntimeError('HTTPS smoke failed at '+path)
- checks+=1;print('HTTPS 검사 통과 '+path,flush=True)
+ for attempt in range(30):
+  try:
+   with urllib.request.urlopen(url+path,timeout=15) as response:
+    if response.status!=200:raise RuntimeError('Unexpected HTTP status')
+    if path.endswith('/readiness') and json.load(response).get('status')!='UP':raise RuntimeError('Database readiness is not UP')
+   break
+  except Exception:
+   if attempt==29:raise RuntimeError('HTTPS verification failed at '+path) from None
+   time.sleep(3)
+ checks+=1;print('HTTPS passed '+path,flush=True)
 out=root/'.local/deploy-result.json';out.parent.mkdir(exist_ok=True)
-out.write_text(json.dumps({'commit':sha,'digest':digest,'https_checks':checks,'ready':True,'url':url},indent=2)+'\n')
-print('배포 검증 완료; HTTPS 검사='+str(checks)+'개; readiness=UP',flush=True)
+out.write_text(json.dumps({'commit':sha,'digest':digest,'https_checks':checks,'ready':True,'url':url,'target':'Compute Engine VM'},indent=2)+'\n')
+print('Deployment verified; HTTPS checks='+str(checks),flush=True)

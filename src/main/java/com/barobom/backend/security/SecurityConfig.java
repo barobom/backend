@@ -57,7 +57,7 @@ public class SecurityConfig {
         http.csrf(csrf -> csrf.disable()).cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
-                    .requestMatchers(HttpMethod.GET, "/api/v1/system/info", "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/v1/system/info", "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/contracts/mvp-openapi-draft.json").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login").permitAll()
                     .requestMatchers("/api/v1/admin/**").hasRole("SYSTEM_ADMIN")
                     .requestMatchers("/api/v1/hospital/**").hasRole("HOSPITAL_ADMIN")

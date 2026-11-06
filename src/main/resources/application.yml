@@ -48,5 +48,25 @@ management:
           include: readinessState,db
 logging:
   level:
+    org.flywaydb: WARN
+    com.google.cloud.sql: WARN
     org.hibernate.SQL: WARN
     org.hibernate.orm.jdbc.bind: OFF
+    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: OFF
+
+app:
+  jwt:
+    secret: ${JWT_SECRET_BASE64}
+    issuer: barobom-api
+    audience: barobom-client
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
+springdoc:
+  swagger-ui:
+    persist-authorization: false
+    urls:
+      - name: 현재 실행 API
+        url: /v3/api-docs
+      - name: 업무 API 설계 초안 (미구현)
+        url: /contracts/mvp-openapi-draft.json
+    urls-primary-name: 현재 실행 API

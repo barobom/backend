@@ -1,0 +1,51 @@
+name: barobom
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    mem_limit: 600m
+    command: [--innodb-buffer-pool-size=128M, --max-connections=30, --performance-schema=OFF, --mysqlx=0]
+    environment:
+      MYSQL_DATABASE: barobom
+      MYSQL_USER: barobom_app
+      MYSQL_PASSWORD: ${DATABASE_PASSWORD:?required}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?required}
+    volumes: [mysql-data:/var/lib/mysql]
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD=$$MYSQL_PASSWORD mysql --host=127.0.0.1 --user=$$MYSQL_USER --database=$$MYSQL_DATABASE --execute="SELECT 1" >/dev/null 2>&1']
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    logging: {driver: json-file, options: {max-size: 10m, max-file: '3'}}
+  app:
+    image: ${APP_IMAGE:?required}
+    restart: unless-stopped
+    mem_limit: 640m
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DATABASE_URL: jdbc:mysql://db:3306/barobom?connectionTimeZone=UTC
+      DATABASE_USERNAME: barobom_app
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?required}
+      JWT_SECRET_BASE64: ${JWT_SECRET_BASE64:?required}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+      SERVER_TOMCAT_THREADS_MAX: '40'
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=55 -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=64m -XX:+ExitOnOutOfMemoryError
+    ports: ['127.0.0.1:18080:8080']
+    depends_on: {db: {condition: service_healthy}}
+    logging: {driver: json-file, options: {max-size: 10m, max-file: '3'}}
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    mem_limit: 128m
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?required}
+    ports: ['80:80', '443:443']
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    logging: {driver: json-file, options: {max-size: 10m, max-file: '3'}}
+volumes:
+  mysql-data:
+  caddy-data:
+  caddy-config:

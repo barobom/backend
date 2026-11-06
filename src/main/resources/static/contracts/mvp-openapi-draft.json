@@ -1,0 +1,1783 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "바로봄 MVP 업무 API — 미구현 설계 초안",
+    "version": "0.1.0-draft",
+    "description": "프론트 협의용 요청/응답 계약입니다. 이 문서의 모든 업무 API는 PLANNED이며 구현되어 있지 않습니다. 실제 인증/시스템 API는 /v3/api-docs를 확인하세요. .invalid 서버는 의도적인 실행 불가 주소입니다."
+  },
+  "servers": [
+    {
+      "url": "https://not-implemented.invalid",
+      "description": "설계 검토 전용 — 실제 서버가 아님"
+    }
+  ],
+  "paths": {
+    "/api/v1/hospitals": {
+      "get": {
+        "summary": "[미구현] 지도 범위의 병원 탐색",
+        "description": "프론트 협의용 설계 초안입니다. 실제 서버에 이 업무 기능은 없습니다. south < north, west < east. 지도 좌표는 WGS84. 커서 기반 정렬은 id 순으로 고정하는 초안입니다.",
+        "operationId": "get__api_v1_hospitals",
+        "tags": [
+          "병원 탐색"
+        ],
+        "x-implementation-status": "PLANNED",
+        "security": [],
+        "parameters": [
+          {
+            "name": "south",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            }
+          },
+          {
+            "name": "north",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            }
+          },
+          {
+            "name": "west",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            }
+          },
+          {
+            "name": "east",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            }
+          },
+          {
+            "name": "department",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "설계 응답 — 아직 구현되지 않음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HospitalPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      }
+    },
+    "/api/v1/hospitals/{hospitalId}": {
+      "get": {
+        "summary": "[미구현] 병원 상세",
+        "description": "프론트 협의용 설계 초안입니다. 실제 서버에 이 업무 기능은 없습니다. ",
+        "operationId": "get__api_v1_hospitals__hospitalId_",
+        "tags": [
+          "병원 탐색"
+        ],
+        "x-implementation-status": "PLANNED",
+        "security": [],
+        "parameters": [
+          {
+            "name": "hospitalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "설계 응답 — 아직 구현되지 않음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Hospital"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      }
+    },
+    "/api/v1/hospitals/{hospitalId}/availability": {
+      "get": {
+        "summary": "[미구현] 날짜별 예약 가능 시간",
+        "description": "프론트 협의용 설계 초안입니다. 실제 서버에 이 업무 기능은 없습니다. 점심·정기 휴무·임시 휴무·정원 마감은 bookable=false. 과거 날짜 거부. 조회 결과가 예약 성공을 보장하지 않으며 생성 시 재검사합니다.",
+        "operationId": "get__api_v1_hospitals__hospitalId__availability",
+        "tags": [
+          "병원 탐색"
+        ],
+        "x-implementation-status": "PLANNED",
+        "security": [],
+        "parameters": [
+          {
+            "name": "hospitalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "설계 응답 — 아직 구현되지 않음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Availability"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      }
+    },
+    "/api/v1/patient/reservations": {
+      "get": {
+        "summary": "[미구현] 내 예약 목록",
+        "description": "프론트 협의용 설계 초안입니다. 실제 서버에 이 업무 기능은 없습니다. ",
+        "operationId": "get__api_v1_patient_reservations",
+        "tags": [
+          "환자 예약"
+        ],
+        "x-implementation-status": "PLANNED",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CONFIRMED",
+                "CANCELLED",
+                "COMPLETED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "설계 응답 — 아직 구현되지 않음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      },
+      "post": {
+        "summary": "[미구현] 예약 생성",
+        "description": "프론트 협의용 설계 초안입니다. 실제 서버에 이 업무 기능은 없습니다. patientId는 JWT sub에서 결정합니다. Idempotency-Key는 계정·요청 본문에 묶어 24시간 보관하는 초안. 같은 키/다른 본문은 409. 슬롯 정원과 운영 시간을 트랜잭션에서 재확인할 계획입니다.",
+        "operationId": "post__api_v1_patient_reservations",
+        "tags": [
+          "환자 예약"
+        ],
+        "x-implementation-status": "PLANNED",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "설계 응답 — 아직 구현되지 않음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reservation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReservationCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patient/reservations/{reservationId}": {
+      "get": {
+        "summary": "[미구현] 내 예약 상세",
+        "description": "프론트 협의용 설계 초안입니다. 실제 서버에 이 업무 기능은 없습니다. 다른 환자 예약은 존재 여부를 노출하지 않고 404로 통일하는 초안입니다.",
+        "operationId": "get__api_v1_patient_reservations__reservationId_",
+        "tags": [
+          "환자 예약"
+        ],
+        "x-implementation-status": "PLANNED",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reservationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "설계 응답 — 아직 구현되지 않음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reservation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      }
+    },
+    "/api/v1/patient/reservations/{reservationId}/schedule": {
+      "patch": {
+        "summary": "[미구현] 예약 시간 변경",
+        "description": "프론트 협의용 설계 초안입니다. 실제 서버에 이 업무 기능은 없습니다. CONFIRMED에서만 변경. 새 슬롯 확보와 기존 슬롯 반환을 같은 트랜잭션으로 처리할 계획입니다. expectedVersion 충돌 시 409.",
+        "operationId": "patch__api_v1_patient_reservations__reservationId__schedule",
+        "tags": [
+          "환자 예약"
+        ],
+        "x-implementation-status": "PLANNED",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reservationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "설계 응답 — 아직 구현되지 않음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reservation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reschedule"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patient/reservations/{reservationId}/cancel": {
+      "post": {
+        "summary": "[미구현] 예약 취소",
+        "description": "프론트 협의용 설계 초안입니다. 실제 서버에 이 업무 기능은 없습니다. 이력은 삭제하지 않습니다. 취소된 예약 재요청은 같은 결과를 반환하며 종료된 예약은 409로 거부하는 초안입니다.",
+        "operationId": "post__api_v1_patient_reservations__reservationId__cancel",
+        "tags": [
+          "환자 예약"
+        ],
+        "x-implementation-status": "PLANNED",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reservationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "설계 응답 — 아직 구현되지 않음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reservation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Cancel"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hospital/reservations": {
+      "get": {
+        "summary": "[미구현] 소속 병원의 날짜별 예약",
+        "description": "프론트 협의용 설계 초안입니다. 실제 서버에 이 업무 기능은 없습니다. 병원 ID는 검증된 JWT hospital_id에서만 결정합니다. 환자 역할은 403.",
+        "operationId": "get__api_v1_hospital_reservations",
+        "tags": [
+          "병원 관리"
+        ],
+        "x-implementation-status": "PLANNED",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "설계 응답 — 아직 구현되지 않음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      }
+    },
+    "/api/v1/hospital/reservations/{reservationId}/status": {
+      "patch": {
+        "summary": "[미구현] 내원·진료 완료 상태 변경",
+        "description": "프론트 협의용 설계 초안입니다. 실제 서버에 이 업무 기능은 없습니다. CONFIRMED→CHECKED_IN/NO_SHOW, CHECKED_IN→COMPLETED만 허용하는 초안입니다. 소속 병원과 expectedVersion을 확인할 계획입니다.",
+        "operationId": "patch__api_v1_hospital_reservations__reservationId__status",
+        "tags": [
+          "병원 관리"
+        ],
+        "x-implementation-status": "PLANNED",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reservationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "설계 응답 — 아직 구현되지 않음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reservation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusChange"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hospital/calendar": {
+      "get": {
+        "summary": "[미구현] 월간 예약 건수",
+        "description": "프론트 협의용 설계 초안입니다. 실제 서버에 이 업무 기능은 없습니다. Asia/Seoul의 해당 월 전체 날짜를 반환합니다. reservationCount는 취소를 제외하고 cancelledCount는 별도 집계하는 초안입니다.",
+        "operationId": "get__api_v1_hospital_calendar",
+        "tags": [
+          "병원 관리"
+        ],
+        "x-implementation-status": "PLANNED",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "설계 응답 — 아직 구현되지 않음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Calendar"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      }
+    },
+    "/api/v1/hospital/schedule": {
+      "get": {
+        "summary": "[미구현] 진료·점심·정기 휴무 조회",
+        "description": "프론트 협의용 설계 초안입니다. 실제 서버에 이 업무 기능은 없습니다. ",
+        "operationId": "get__api_v1_hospital_schedule",
+        "tags": [
+          "병원 관리"
+        ],
+        "x-implementation-status": "PLANNED",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "설계 응답 — 아직 구현되지 않음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      },
+      "put": {
+        "summary": "[미구현] 진료·점심·정기 휴무 변경",
+        "description": "프론트 협의용 설계 초안입니다. 실제 서버에 이 업무 기능은 없습니다. 7개 요일을 중복 없이 지정. 시간 구간 중첩과 start>=end는 400. 기존 확정 예약과 충돌하면 409, 예약을 자동 취소하지 않는 정책 초안입니다.",
+        "operationId": "put__api_v1_hospital_schedule",
+        "tags": [
+          "병원 관리"
+        ],
+        "x-implementation-status": "PLANNED",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "설계 응답 — 아직 구현되지 않음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Schedule"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hospital/closures": {
+      "get": {
+        "summary": "[미구현] 임시 휴무 목록",
+        "description": "프론트 협의용 설계 초안입니다. 실제 서버에 이 업무 기능은 없습니다. ",
+        "operationId": "get__api_v1_hospital_closures",
+        "tags": [
+          "병원 관리"
+        ],
+        "x-implementation-status": "PLANNED",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "설계 응답 — 아직 구현되지 않음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Closure"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      },
+      "post": {
+        "summary": "[미구현] 임시 휴무 지정",
+        "description": "프론트 협의용 설계 초안입니다. 실제 서버에 이 업무 기능은 없습니다. allDay=true면 ranges는 비어 있어야 합니다. 기존 예약 충돌 시 409. 자동 취소하지 않는 초안입니다.",
+        "operationId": "post__api_v1_hospital_closures",
+        "tags": [
+          "병원 관리"
+        ],
+        "x-implementation-status": "PLANNED",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "설계 응답 — 아직 구현되지 않음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Closure"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClosureInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hospital/closures/{closureId}": {
+      "delete": {
+        "summary": "[미구현] 임시 휴무 제거",
+        "description": "설계 초안이며 실제 서버 기능은 없습니다. 소속 병원 확인 후 제거할 계획입니다.",
+        "operationId": "delete_closure",
+        "tags": [
+          "병원 관리"
+        ],
+        "x-implementation-status": "PLANNED",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "closureId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "삭제 완료 (설계)"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      }
+    },
+    "/api/v1/hospital/patients": {
+      "get": {
+        "summary": "[미구현] 소속 병원의 환자 목록",
+        "description": "프론트 협의용 설계 초안입니다. 실제 서버에 이 업무 기능은 없습니다. 해당 병원 예약 이력이 있는 환자만 반환하는 초안입니다. 전체 사용자 목록 접근은 제공하지 않습니다.",
+        "operationId": "get__api_v1_hospital_patients",
+        "tags": [
+          "병원 관리"
+        ],
+        "x-implementation-status": "PLANNED",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "설계 응답 — 아직 구현되지 않음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      }
+    },
+    "/api/v1/hospital/patients/{patientId}/reservations": {
+      "get": {
+        "summary": "[미구현] 소속 환자의 예약 이력",
+        "description": "프론트 협의용 설계 초안입니다. 실제 서버에 이 업무 기능은 없습니다. 소속 병원과 연결된 예약만 반환하고 다른 병원의 이력은 노출하지 않는 초안입니다.",
+        "operationId": "get__api_v1_hospital_patients__patientId__reservations",
+        "tags": [
+          "병원 관리"
+        ],
+        "x-implementation-status": "PLANNED",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "설계 응답 — 아직 구현되지 않음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "requestId"
+        ],
+        "additionalProperties": false
+      },
+      "Hospital": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "department": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string",
+            "enum": [
+              "Asia/Seoul"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "department",
+          "address",
+          "latitude",
+          "longitude",
+          "timezone"
+        ],
+        "additionalProperties": false
+      },
+      "PageInfo": {
+        "type": "object",
+        "properties": {
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          },
+          "hasNext": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "nextCursor",
+          "hasNext"
+        ],
+        "additionalProperties": false
+      },
+      "HospitalPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Hospital"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ],
+        "additionalProperties": false
+      },
+      "Slot": {
+        "type": "object",
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "remainingCapacity": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bookable": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "LUNCH",
+              "WEEKLY_CLOSED",
+              "TEMPORARY_CLOSED",
+              "FULL"
+            ]
+          }
+        },
+        "required": [
+          "startsAt",
+          "endsAt",
+          "remainingCapacity",
+          "bookable",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "Availability": {
+        "type": "object",
+        "properties": {
+          "hospitalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "timezone": {
+            "type": "string",
+            "enum": [
+              "Asia/Seoul"
+            ]
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Slot"
+            }
+          }
+        },
+        "required": [
+          "hospitalId",
+          "date",
+          "timezone",
+          "slots"
+        ],
+        "additionalProperties": false
+      },
+      "Reservation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hospitalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hospitalName": {
+            "type": "string"
+          },
+          "patientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "CONFIRMED",
+              "CANCELLED",
+              "CHECKED_IN",
+              "COMPLETED",
+              "NO_SHOW"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "hospitalId",
+          "patientId",
+          "startsAt",
+          "endsAt",
+          "status",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "ReservationPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reservation"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ],
+        "additionalProperties": false
+      },
+      "ReservationCreate": {
+        "type": "object",
+        "properties": {
+          "hospitalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "hospitalId",
+          "startsAt"
+        ],
+        "additionalProperties": false
+      },
+      "Reschedule": {
+        "type": "object",
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "startsAt",
+          "expectedVersion"
+        ],
+        "additionalProperties": false
+      },
+      "Cancel": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ],
+        "additionalProperties": false
+      },
+      "StatusChange": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "CHECKED_IN",
+              "COMPLETED",
+              "NO_SHOW"
+            ]
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "status",
+          "expectedVersion"
+        ],
+        "additionalProperties": false
+      },
+      "Calendar": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "timezone": {
+            "type": "string",
+            "enum": [
+              "Asia/Seoul"
+            ]
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "reservationCount": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "cancelledCount": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "closed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "date",
+                "reservationCount",
+                "cancelledCount",
+                "closed"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "month",
+          "timezone",
+          "days"
+        ],
+        "additionalProperties": false
+      },
+      "TimeRange": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "end": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "additionalProperties": false
+      },
+      "Schedule": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "enum": [
+              "Asia/Seoul"
+            ]
+          },
+          "slotMinutes": {
+            "type": "integer",
+            "enum": [
+              15,
+              30,
+              60
+            ]
+          },
+          "capacityPerSlot": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "weekly": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "dayOfWeek": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 7,
+                  "description": "ISO: 월요일=1, 일요일=7"
+                },
+                "closed": {
+                  "type": "boolean"
+                },
+                "openRanges": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimeRange"
+                  }
+                },
+                "breakRanges": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimeRange"
+                  }
+                }
+              },
+              "required": [
+                "dayOfWeek",
+                "closed",
+                "openRanges",
+                "breakRanges"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "timezone",
+          "slotMinutes",
+          "capacityPerSlot",
+          "weekly"
+        ],
+        "additionalProperties": false
+      },
+      "ClosureInput": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "allDay": {
+            "type": "boolean"
+          },
+          "ranges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimeRange"
+            }
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "date",
+          "allDay",
+          "ranges"
+        ],
+        "additionalProperties": false
+      },
+      "Closure": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "allDay": {
+            "type": "boolean"
+          },
+          "ranges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimeRange"
+            }
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "allDay",
+          "ranges"
+        ],
+        "additionalProperties": false
+      },
+      "Patient": {
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reservationCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lastReservationAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "patientId",
+          "name",
+          "reservationCount",
+          "lastReservationAt"
+        ],
+        "additionalProperties": false
+      },
+      "PatientPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Patient"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        },
+        "required": [
+          "items",
+          "pageInfo"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "responses": {
+      "Error400": {
+        "description": "INVALID_REQUEST",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error401": {
+        "description": "UNAUTHORIZED",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error403": {
+        "description": "ACCESS_DENIED",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error404": {
+        "description": "NOT_FOUND",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error409": {
+        "description": "SLOT_NOT_AVAILABLE / CONCURRENT_MODIFICATION / INVALID_STATUS_TRANSITION",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  }
+}

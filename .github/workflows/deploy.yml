@@ -1,0 +1,41 @@
+name: Deploy GCP VM development
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: gcp-development
+  cancel-in-progress: false
+jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+  deploy:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: development
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ secrets.GCP_REGION }}
+      GCP_ZONE: ${{ secrets.GCP_ZONE }}
+      GCP_VM_NAME: ${{ secrets.GCP_VM_NAME }}
+      GCP_API_BASE_URL: ${{ secrets.GCP_API_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: application-${{ github.sha }}
+          path: build/libs/
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Deploy immutable image and check HTTPS
+        run: python3 scripts/gcp/deploy.py

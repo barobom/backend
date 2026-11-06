@@ -39,7 +39,7 @@ for role in ['roles/compute.osAdminLogin','roles/iap.tunnelResourceAccessor']:
 cloud('이미지 저장소 쓰기 권한','artifacts','repositories','add-iam-policy-binding','barobom','--location='+region,'--member=serviceAccount:'+deployer,'--role=roles/artifactregistry.writer')
 cloud('실행 계정 지정 권한','iam','service-accounts','add-iam-policy-binding',runtime,'--member=serviceAccount:'+deployer,'--role=roles/iam.serviceAccountUser')
 ensure('OIDC pool 생성',['iam','workload-identity-pools','describe','github','--location=global'],['iam','workload-identity-pools','create','github','--location=global','--display-name=GitHub Actions'])
-condition="assertion.repository_id == '"+repo_id+"' && assertion.repository_owner_id == '"+owner_id+"' && (assertion.ref == 'refs/heads/main' || assertion.ref == 'refs/heads/release/dev')"
+condition="assertion.repository_id == '"+repo_id+"' && assertion.repository_owner_id == '"+owner_id+"' && assertion.ref == 'refs/heads/main'"
 provider_args=['--location=global','--workload-identity-pool=github','--issuer-uri=https://token.actions.githubusercontent.com','--attribute-mapping=google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.ref=assertion.ref','--attribute-condition='+condition]
 provider=cloud('','iam','workload-identity-pools','providers','describe','github','--location=global','--workload-identity-pool=github',optional=True)
 cloud('OIDC 저장소·배포 브랜치 제한','iam','workload-identity-pools','providers','update-oidc' if provider is not None else 'create-oidc','github',*provider_args)

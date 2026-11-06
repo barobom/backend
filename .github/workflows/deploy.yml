@@ -1,7 +1,7 @@
 name: Deploy GCP VM development
 on:
   push:
-    branches: [main, release/dev]
+    branches: [main]
 permissions:
   contents: read
 concurrency:

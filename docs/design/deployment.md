@@ -18,9 +18,9 @@ python3 scripts/gcp/bootstrap.py --project "$PROJECT_ID" --account "$DEPLOY_ACCO
 
 bootstrap은 실행/배포 계정, 저장소 숫자 ID·신뢰 브랜치 제한 OIDC, 전용 VPC·방화벽·고정 주소·VM, GitHub development 환경을 만든다. VM startup은 Docker를 설치하고 실행 계정으로 Secret Manager 버전 1을 읽어 root 전용 0600 환경 파일에 저장한다. 비밀번호·키를 startup metadata에 넣지 않는다.
 
-main 또는 release/dev push → 실제 MySQL 통합 빌드 → 운영 이미지 7개 검사 → 검증 JAR artifact → OIDC 단기 인증 → 이미지 등록 → digest 고정 → IAP SSH/SCP → Compose 활성화 → DB readiness → 외부 HTTPS 4개 경로 검사.
+main push → 실제 MySQL 통합 빌드 → 운영 이미지 7개 검사 → 검증 JAR artifact → OIDC 단기 인증 → 이미지 등록 → digest 고정 → IAP SSH/SCP → Compose 활성화 → DB readiness → 외부 HTTPS 4개 경로 검사.
 
-PR CI에는 GCP 권한이 없다. main을 직접 변경하지 않고 최초 개발 환경은 release/dev 통합 브랜치로 검증한다. 기능 PR은 순서대로 검토하도록 열린 상태로 둔다. release/dev push도 배포하므로 쓰기 권한은 신뢰한 팀원에게만 부여한다.
+PR CI에는 GCP 권한이 없다. 작업 브랜치는 최신 main에서 분기하고 모든 PR의 병합 대상은 main으로 지정한다. CI 통과 후 main에 병합하면 자동 배포한다. 이전 검증용 release/dev는 배포 대상으로 사용하지 않으며 OIDC도 main 참조만 허용한다.
 
 ## 실행 구성
 

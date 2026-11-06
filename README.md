@@ -40,6 +40,6 @@ readiness는 DB 연결을 확인하지만 외부 응답에 DB 주소·사용자�
 
 ## 개발 배포
 
-GCP e2-small VM 1대(메모리 2 GiB / 디스크 20 GiB)에서 앱·MySQL 8.4·Caddy를 실행합니다. `main` 또는 `release/dev` push 시 실제 MySQL 통합 빌드와 이미지 검사를 통과한 JAR만 OIDC·IAP를 통해 자동 배포합니다. 기능 PR은 검토를 위해 열린 상태이며 현재 실행 서버는 개발 통합 브랜치에서 배포했습니다.
+GCP e2-small VM 1대(메모리 2 GiB / 디스크 20 GiB)에서 앱·MySQL 8.4·Caddy를 실행합니다. `main` push 시 실제 MySQL 통합 빌드와 이미지 검사를 통과한 JAR만 OIDC·IAP를 통해 자동 배포합니다. 모든 PR은 최신 `main`을 기준으로 만들고 `main`으로 병합합니다. CI 통과 후 병합하면 자동 배포됩니다. `release/dev`는 이전 검증용 브랜치이며 앞으로 배포에 사용하지 않습니다.
 
 공개 가입은 PATIENT만 생성합니다. 병원 승인, refresh token, 즉시 토큰 폐기, 로그인 시도 제한과 실제 업무 기능은 후속 범위입니다. 개발 VM·디스크·공개 IPv4는 상시 과금됩니다. 단일 VM과 개발용 외부 DNS를 사용하며 실제 환자 데이터 운영과 백업 복원을 검증한 구성이 아닙니다.

@@ -1,0 +1,52 @@
+spring:
+  application:
+    name: barobom-backend
+  profiles:
+    default: local
+  config:
+    import: optional:file:.env[.properties]
+  datasource:
+    url: ${DATABASE_URL:jdbc:mysql://localhost:53306/barobom?connectionTimeZone=UTC}
+    username: ${DATABASE_USERNAME:barobom}
+    password: ${DATABASE_PASSWORD:}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_catalog: barobom
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    default-schema: barobom
+    locations: classpath:db/migration
+    clean-disabled: true
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+logging:
+  level:
+    org.hibernate.SQL: WARN
+    org.hibernate.orm.jdbc.bind: OFF

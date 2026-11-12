@@ -17,7 +17,8 @@ public final class AuthDtos {
     public record Login(@NotBlank @Email @Size(max = 254) String email,
             @Schema(format = "password", accessMode = Schema.AccessMode.WRITE_ONLY) @NotBlank @Size(max = 72) String password) { }
     /** 현재 계정 정보와 DB에서 확인한 병원 승인 상태를 전달한다. */
-    public record Account(UUID id, String email, String name, String phoneNumber, Role role,
+    public record Account(UUID id, String email, String name,
+            @Schema(nullable = true, description = "기존 미입력 계정은 null") String phoneNumber, Role role,
             @Schema(nullable = true, description = "승인과 소속이 확인된 병원 ID. 그 외에는 null") UUID hospitalId,
             @Schema(nullable = true, description = "병원 가입 심사 상태. 환자·관리자 또는 신청이 없으면 null")
             HospitalApplicationStatus approvalStatus) {

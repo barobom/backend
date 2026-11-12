@@ -285,7 +285,7 @@ class RoleAccessIntegrationTest {
                 .andExpect(jsonPath("$.components.schemas.Token.properties.role").exists())
                 .andExpect(jsonPath("$.components.schemas.Token.properties.approvalStatus").exists())
                 .andExpect(jsonPath("$.components.schemas.Token.properties.hospitalId").exists())
-                .andExpect(jsonPath("$.components.schemas.Account.properties.phoneNumber").exists())
+                .andExpect(jsonPath("$.components.schemas.Account.properties.phoneNumber.nullable").value(true))
                 .andExpect(jsonPath("$.paths['/api/v1/auth/me'].get.parameters").doesNotExist());
     }
 

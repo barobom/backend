@@ -1,11 +1,52 @@
-# 인증 기반과 경계
+# 공통 로그인과 회원별 접근
 
-공개 가입은 PATIENT만 생성한다. 요청에 role/hospitalId를 보내도 역할을 부여하지 않는다. 병원 관리자는 별도 승인 및 소속 병원 연결 기능을 구현한 후에 생성한다. 현재 병원 가입·예약·환자 관리 업무 API는 없다.
+환자·병원·플랫폼 관리자는 모두 `POST /api/v1/auth/login`에 이메일과 비밀번호를 보내 로그인한다. 공개 회원가입은 여전히 PATIENT만 생성한다. 병원 가입 신청과 관리자 승인 API는 후속 작업이다.
 
-비밀번호는 UTF-8 8~72바이트, BCrypt cost 12로 저장한다. 이메일은 trim/lowercase 후 DB UNIQUE 제약으로 동시 중복 가입도 차단한다. 입력 오류에는 제출 값을 돌려주지 않으며 SQL 예외 원문 로그도 끈다.
+## 프론트에서 사용하는 응답
 
-JWT는 환경 변수로 전달한 최소 32바이트 난수 키로 HS256 서명한다. issuer=barobom-api, audience=barobom-client, 유효기간 900초다. 서명·issuer·audience·만료·필수 claims를 검증한다. PATIENT/HOSPITAL_ADMIN/SYSTEM_ADMIN 경로 정책을 분리하고 병원 서비스는 HospitalAccess.requireOwnHospital을 호출해야 한다. 이 guard는 미래 서비스의 자동 필터가 아니므로 새 병원 API에서 반드시 호출하고 테스트해야 한다.
+로그인은 기존 `accessToken`, `tokenType`, `expiresIn`에 `role`, `approvalStatus`, `hospitalId`를 추가해 반환한다. `GET /api/v1/auth/me`는 id, email, name, phoneNumber와 같은 권한·승인 정보를 반환한다. 전화번호가 아직 없는 기존 계정은 phoneNumber가 null이다. 전화번호 필수 가입 요청은 다음 가입 작업에서 추가한다.
 
-현재는 access token만 발급한다. refresh token·즉시 폐기·계정 정지·병원 승인·이메일 인증·로그인 시도 제한은 미구현이다. 권한 변경은 기존 토큰이 만료될 때까지 지연될 수 있다. 실제 환자 정보를 받는 운영 서비스 준비가 완료되었다는 의미가 아니다.
+| role | approvalStatus | hospitalId | 이동할 화면 |
+|---|---|---|---|
+| PATIENT | null | null | 환자용 병원 찾기 |
+| HOSPITAL_ADMIN | PENDING | null | 병원 승인 대기 |
+| HOSPITAL_ADMIN | REJECTED | null | 반려 안내 |
+| HOSPITAL_ADMIN | APPROVED | 승인된 소속 병원 ID | 병원 예약·환자 관리 |
+| SYSTEM_ADMIN | null | null | 병원 가입 신청 승인 |
 
-웹 프론트는 Authorization: Bearer 헤더를 사용한다. 세션·쿠키 인증은 사용하지 않아 CSRF는 비활성화한다. CORS는 명시한 출처만 허용하며 운영 프론트 주소가 정해지면 CORS_ALLOWED_ORIGINS에 추가한다.
+병원 역할인데 신청이 없거나, 승인된 병원과 계정 소속이 다르면 hospitalId는 null이다. 이 경우 병원 관리 화면으로 이동하지 않고 계정 정보 확인을 안내한다. 프론트는 JWT 내용을 해석하는 대신 로그인·내 정보 응답으로 페이지를 분기한다. 새로고침이나 상태 확인 시 `/auth/me`를 다시 조회한다.
+
+## 서버에서 확인하는 내용
+
+1. JWT 서명, 발급자, 대상, 만료와 필수 값 형식을 확인한다.
+2. 토큰의 계정 ID로 현재 DB의 계정과 병원 신청을 읽는다. 계정이 없으면 401이다.
+3. DB에서 확인한 역할을 적용한다. 병원은 APPROVED이고 계정 소속과 승인 병원이 같아야 병원 관리 권한을 받는다.
+4. 이번 요청에서 확인한 계정 정보를 `AccountAuthenticationToken`에 보관해 내 정보 응답과 병원 소속 검사에 함께 사용한다.
+
+토큰에 적힌 role이나 hospital_id만으로 접근 권한을 주지 않는다. 계정 삭제, 역할 변경, 승인·반려·소속 변경은 **다음 요청에서** 다시 확인한다. 승인 대기 때 받은 토큰도 유효기간 안이라면 승인 후 다시 발급받을 필요 없이 내 정보를 조회해 현재 상태를 확인할 수 있다. 검사가 끝난 뒤 진행 중인 요청까지 취소하는 기능은 아니다.
+
+| API 경로 | 허용 기준 |
+|---|---|
+| /api/v1/auth/me | 현재 DB 계정이 있는 로그인 회원. 미승인·반려 병원도 가능 |
+| /api/v1/patient/** | 현재 역할이 PATIENT |
+| /api/v1/admin/** | 현재 역할이 SYSTEM_ADMIN |
+| /api/v1/hospital/** | 현재 역할이 HOSPITAL_ADMIN이고 승인·소속 확인 완료 |
+
+병원 ID를 받아 데이터를 조회·변경하는 서비스는 `HospitalAccess.requireOwnHospital(authentication, hospitalId)`를 호출해야 한다. 경로 권한 검사만으로 모든 병원 데이터가 자동으로 분리되지는 않는다. 이후 병원 조회 쿼리에도 확인된 소속 ID를 사용한다.
+
+## 오류와 기존 인증 설정
+
+- 401 UNAUTHORIZED: 토큰 없음·잘못된 토큰·만료·삭제된 계정
+- 401 INVALID_CREDENTIALS: 이메일 또는 비밀번호 불일치
+- 403 HOSPITAL_APPROVAL_REQUIRED: 병원 계정의 승인·소속이 확인되지 않은 병원 관리 요청
+- 403 ACCESS_DENIED: 다른 회원 권한의 경로 또는 다른 병원에 대한 요청
+
+오류는 기존 `{code, message, requestId}` 형식을 유지한다. 비밀번호는 UTF-8 8~72바이트, BCrypt 비용 12로 저장한다. 이메일은 앞뒤 공백 제거·소문자 변환 후 DB에서 중복을 차단한다.
+
+JWT는 HS256, issuer=barobom-api, audience=barobom-client, 유효기간 900초다. access token만 제공하며 토큰 재발급·개별 토큰 폐기 목록·로그인 시도 제한은 이번 작업에 포함하지 않는다. 로그아웃 시 프론트는 토큰을 삭제한다. 전화번호·이메일 인증과 승인 결과 메일 발송도 추가하지 않는다.
+
+프론트는 `Authorization: Bearer` 헤더를 사용한다. 쿠키 세션은 사용하지 않으며 CORS에 등록한 프론트 출처만 허용한다. 실제 배포 프론트 주소가 정해지면 CORS_ALLOWED_ORIGINS에 추가한다.
+
+## 검증
+
+`python3 scripts/verify.py <실행-ID>`로 실제 임시 MySQL에서 검증한다. 테스트용 병원·관리자 계정과 심사 상태는 테스트 DB에 직접 준비하고 로그인·권한 필터·DB 조회는 실제 코드를 사용한다. 접근 확인 컨트롤러는 테스트에서만 등록되며 운영 API로 공개되지 않는다. 로그·결과 JSON은 별도 보관하지 않는다.

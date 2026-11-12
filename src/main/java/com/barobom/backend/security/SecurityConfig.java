@@ -1,6 +1,7 @@
 package com.barobom.backend.security;
 
 import com.barobom.backend.common.*;
+import com.barobom.backend.auth.Role;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import jakarta.servlet.http.*;
@@ -14,32 +15,39 @@ import org.springframework.http.*;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.*;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.*;
 
-/** Stateless bearer security with explicit public paths, role gates, issuer/audience checks, and bounded CORS. */
+/** JWT로 로그인 여부를 확인하고 DB의 현재 권한에 따라 회원별 API 접근을 제한한다. */
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
+    /** 비밀번호를 BCrypt 비용 12로 해시하고 비교한다. */
     @Bean PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
+    /** 환경 변수의 키 형식과 길이를 확인해 JWT 서명 키를 만든다. */
     @Bean SecretKey jwtKey(@Value("${app.jwt.secret}") String encoded) {
+        // 1. 환경 변수에 저장된 Base64 값을 원래 키 바이트로 변환한다.
         byte[] bytes;
         try { bytes = Base64.getDecoder().decode(encoded); }
         catch (IllegalArgumentException e) { throw new IllegalStateException("JWT key must be base64 encoded"); }
+        // 2. 최소 32바이트인지 확인한 뒤 HMAC 서명 키로 사용한다.
         if (bytes.length < 32) throw new IllegalStateException("JWT key must contain at least 32 random bytes");
         return new SecretKeySpec(bytes, "HmacSHA256");
     }
+    /** 서버 서명 키로 JWT를 발급할 도구를 만든다. */
     @Bean JwtEncoder jwtEncoder(SecretKey key) { return new NimbusJwtEncoder(new ImmutableSecret<>(key)); }
+    /** JWT 서명·발급자·대상·만료와 필수 값의 형식을 검사한다. */
     @Bean JwtDecoder jwtDecoder(SecretKey key, @Value("${app.jwt.issuer}") String issuer,
             @Value("${app.jwt.audience}") String audience) {
+        // 1. 서명 알고리즘과 키를 고정한다.
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+        // 2. 토큰 값의 형식을 검사한다. 실제 접근 권한은 DB에서 별도로 결정한다.
         OAuth2TokenValidator<Jwt> claims = token -> {
             boolean valid = token.getAudience().contains(audience) && token.getExpiresAt() != null
                     && token.getSubject() != null && token.getClaimAsString("role") != null;
@@ -48,14 +56,17 @@ public class SecurityConfig {
             return valid ? OAuth2TokenValidatorResult.success() : OAuth2TokenValidatorResult.failure(
                     new OAuth2Error("invalid_token", "Invalid required claims", null));
         };
+        // 3. 발급자·만료 검사와 위 필수 값 검사를 함께 적용한다.
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer), claims));
         return decoder;
     }
-    @Bean SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper json, CorsConfigurationSource corsConfigurationSource) throws Exception {
-        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
-        converter.setJwtGrantedAuthoritiesConverter(jwt -> List.of(new SimpleGrantedAuthority("ROLE_" + jwt.getClaimAsString("role"))));
+    /** 공개 API와 회원별 경로를 구분하고 인증·접근 실패를 공통 형식으로 응답한다. */
+    @Bean SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper json, CorsConfigurationSource corsConfigurationSource,
+            AccountJwtAuthenticationConverter converter) throws Exception {
+        // 1. 쿠키 세션 없이 Bearer 토큰으로 인증하고 허용한 프론트 출처만 연결한다.
         http.csrf(csrf -> csrf.disable()).cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // 2. 병원 권한은 DB의 승인·소속 검사를 통과한 계정에만 부여된다.
                 .authorizeHttpRequests(a -> a
                     .requestMatchers(HttpMethod.GET, "/api/v1/system/info", "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/contracts/mvp-openapi-draft.json").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login").permitAll()
@@ -63,16 +74,20 @@ public class SecurityConfig {
                     .requestMatchers("/api/v1/hospital/**").hasRole("HOSPITAL_ADMIN")
                     .requestMatchers("/api/v1/patient/**").hasRole("PATIENT")
                     .anyRequest().authenticated())
+                // 3. 로그인 실패와 권한 부족을 구분해 응답한다.
                 .exceptionHandling(e -> e.authenticationEntryPoint((req,res,ex) -> writeError(json,req,res,401,"UNAUTHORIZED","로그인이 필요합니다."))
-                    .accessDeniedHandler((req,res,ex) -> writeError(json,req,res,403,"ACCESS_DENIED","접근 권한이 없습니다.")))
+                    .accessDeniedHandler((req,res,ex) -> writeAccessDenied(json,req,res)))
                 .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(converter))
                     .authenticationEntryPoint((req,res,ex) -> writeError(json,req,res,401,"UNAUTHORIZED","인증 정보를 확인해 주세요."))
-                    .accessDeniedHandler((req,res,ex) -> writeError(json,req,res,403,"ACCESS_DENIED","접근 권한이 없습니다.")));
+                    .accessDeniedHandler((req,res,ex) -> writeAccessDenied(json,req,res)));
         return http.build();
     }
+    /** 설정에 등록된 프론트 주소의 API 호출만 허용한다. */
     @Bean CorsConfigurationSource corsConfigurationSource(@Value("${app.cors.allowed-origins}") String allowed) {
+        // 1. 설정에 등록한 프론트 주소 목록을 읽는다.
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(Arrays.stream(allowed.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList());
+        // 2. 허용할 메서드·헤더를 정하고 전체 API에 적용한다.
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Request-ID"));
         config.setExposedHeaders(List.of("X-Request-ID"));
@@ -81,6 +96,16 @@ public class SecurityConfig {
         source.registerCorsConfiguration("/**", config);
         return source;
     }
+    /** 승인되지 않은 병원 접근은 승인 안내 코드로, 다른 권한 부족은 일반 코드로 응답한다. */
+    private static void writeAccessDenied(ObjectMapper json, HttpServletRequest req, HttpServletResponse res) throws IOException {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        boolean hospitalBlocked = req.getRequestURI().startsWith("/api/v1/hospital/")
+                && authentication instanceof AccountAuthenticationToken token
+                && token.getAccount().role() == Role.HOSPITAL_ADMIN && !token.getAccount().canAccessHospital();
+        writeError(json, req, res, 403, hospitalBlocked ? "HOSPITAL_APPROVAL_REQUIRED" : "ACCESS_DENIED",
+                hospitalBlocked ? "병원 승인과 소속 정보를 확인해 주세요." : "접근 권한이 없습니다.");
+    }
+    /** 민감한 정보 없이 공통 오류 응답과 추적용 요청 ID를 전달한다. */
     private static void writeError(ObjectMapper json, HttpServletRequest req, HttpServletResponse res,
             int status, String code, String message) throws IOException {
         res.setStatus(status); res.setContentType(MediaType.APPLICATION_JSON_VALUE); res.setCharacterEncoding("UTF-8");

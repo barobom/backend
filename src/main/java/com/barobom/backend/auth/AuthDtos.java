@@ -3,20 +3,37 @@ package com.barobom.backend.auth;
 import jakarta.validation.constraints.*;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.UUID;
+import com.barobom.backend.hospital.registration.HospitalApplicationStatus;
 
-/** Public authentication payloads deliberately omit role input and password hashes. */
+/** 가입·로그인 요청과 화면 이동에 필요한 응답을 정의하며 비밀번호 해시는 노출하지 않는다. */
 public final class AuthDtos {
+    /** DTO를 담는 클래스이므로 직접 생성하지 않는다. */
     private AuthDtos() { }
+    /** 환자 가입 정보이며 회원 권한은 서버에서 정한다. */
     public record Signup(@NotBlank @Email @Size(max = 254) String email,
             @Schema(format = "password", accessMode = Schema.AccessMode.WRITE_ONLY) @NotBlank @Size(min = 8, max = 72) String password,
             @NotBlank @Size(max = 50) String name) { }
+    /** 환자·병원·관리자가 공통으로 사용하는 로그인 요청이다. */
     public record Login(@NotBlank @Email @Size(max = 254) String email,
             @Schema(format = "password", accessMode = Schema.AccessMode.WRITE_ONLY) @NotBlank @Size(max = 72) String password) { }
-    public record Account(UUID id, String email, String name, Role role, UUID hospitalId) {
-        public static Account from(UserAccount account) {
-            return new Account(account.getId(), account.getEmail(), account.getName(),
-                    account.getRole(), account.getHospitalId());
+    /** 현재 계정 정보와 DB에서 확인한 병원 승인 상태를 전달한다. */
+    public record Account(UUID id, String email, String name,
+            @Schema(nullable = true, description = "기존 미입력 계정은 null") String phoneNumber, Role role,
+            @Schema(nullable = true, description = "승인과 소속이 확인된 병원 ID. 그 외에는 null") UUID hospitalId,
+            @Schema(nullable = true, description = "병원 가입 심사 상태. 환자·관리자 또는 신청이 없으면 null")
+            HospitalApplicationStatus approvalStatus) {
+        /** 비밀번호를 제외한 계정 정보와 확인된 병원 상태를 응답으로 변환한다. */
+        public static Account from(UserAccount account, HospitalApplicationStatus approvalStatus, UUID hospitalId) {
+            return new Account(account.getId(), account.getEmail(), account.getName(), account.getPhoneNumber(),
+                    account.getRole(), hospitalId, approvalStatus);
+        }
+        /** 병원 역할·승인 완료·유효한 소속이 모두 확인됐는지 반환한다. */
+        public boolean canAccessHospital() {
+            return role == Role.HOSPITAL_ADMIN && approvalStatus == HospitalApplicationStatus.APPROVED && hospitalId != null;
         }
     }
-    public record Token(String accessToken, String tokenType, long expiresIn) { }
+    /** 로그인 토큰과 프론트의 페이지 이동에 필요한 권한·승인 상태를 전달한다. */
+    public record Token(String accessToken, String tokenType, long expiresIn, Role role,
+            @Schema(nullable = true) HospitalApplicationStatus approvalStatus,
+            @Schema(nullable = true) UUID hospitalId) { }
 }

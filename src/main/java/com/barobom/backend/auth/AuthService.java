@@ -75,14 +75,6 @@ public class AuthService {
         // 4. 프론트가 회원별 페이지로 이동할 수 있도록 상태를 함께 반환한다.
         return new AuthDtos.Token(token, "Bearer", 900, profile.role(), profile.approvalStatus(), profile.hospitalId());
     }
-    /** 토큰의 계정 ID로 현재 DB의 회원 정보를 반환한다. */
-    public AuthDtos.Account current(String subject) {
-        return profiles.findBySubject(subject).orElseThrow(AuthService::invalidToken);
-    }
-    /** 현재 계정을 확인할 수 없는 토큰의 오류를 만든다. */
-    private static ApiException invalidToken() {
-        return new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_TOKEN", "인증 정보를 확인해 주세요.");
-    }
     /** 로그인 이메일의 앞뒤 공백을 제거하고 소문자로 통일한다. */
     private static String normalize(String email) { return email.strip().toLowerCase(Locale.ROOT); }
     /** BCrypt가 처리할 수 있는 비밀번호 바이트 길이인지 확인한다. */

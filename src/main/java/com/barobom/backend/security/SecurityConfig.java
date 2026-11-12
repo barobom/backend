@@ -32,9 +32,11 @@ public class SecurityConfig {
     @Bean PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
     /** 환경 변수의 키 형식과 길이를 확인해 JWT 서명 키를 만든다. */
     @Bean SecretKey jwtKey(@Value("${app.jwt.secret}") String encoded) {
+        // 1. 환경 변수에 저장된 Base64 값을 원래 키 바이트로 변환한다.
         byte[] bytes;
         try { bytes = Base64.getDecoder().decode(encoded); }
         catch (IllegalArgumentException e) { throw new IllegalStateException("JWT key must be base64 encoded"); }
+        // 2. 최소 32바이트인지 확인한 뒤 HMAC 서명 키로 사용한다.
         if (bytes.length < 32) throw new IllegalStateException("JWT key must contain at least 32 random bytes");
         return new SecretKeySpec(bytes, "HmacSHA256");
     }
@@ -82,8 +84,10 @@ public class SecurityConfig {
     }
     /** 설정에 등록된 프론트 주소의 API 호출만 허용한다. */
     @Bean CorsConfigurationSource corsConfigurationSource(@Value("${app.cors.allowed-origins}") String allowed) {
+        // 1. 설정에 등록한 프론트 주소 목록을 읽는다.
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(Arrays.stream(allowed.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList());
+        // 2. 허용할 메서드·헤더를 정하고 전체 API에 적용한다.
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Request-ID"));
         config.setExposedHeaders(List.of("X-Request-ID"));

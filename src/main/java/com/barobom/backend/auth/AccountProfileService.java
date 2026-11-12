@@ -22,9 +22,11 @@ public class AccountProfileService {
 
     /** 토큰의 계정 ID로 현재 프로필을 조회하며 없는 계정은 빈 결과로 반환한다. */
     public Optional<AuthDtos.Account> findBySubject(String subject) {
+        // 1. 토큰의 계정 ID를 DB에서 사용할 UUID로 변환한다.
         UUID accountId;
         try { accountId = UUID.fromString(subject); }
         catch (IllegalArgumentException e) { return Optional.empty(); }
+        // 2. 실제 계정이 있을 때만 현재 프로필을 만든다.
         return accounts.findById(accountId).map(this::profile);
     }
 

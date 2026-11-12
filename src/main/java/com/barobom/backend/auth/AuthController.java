@@ -2,6 +2,7 @@ package com.barobom.backend.auth;
 
 import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -39,5 +40,5 @@ public class AuthController {
     @SecurityRequirement(name = "bearerAuth")
     @ApiResponses({@ApiResponse(responseCode = "200", description = "계정 정보"),
         @ApiResponse(responseCode = "401", description = "인증 없음·만료·유효하지 않은 계정", content = @Content(schema = @Schema(implementation = ApiError.class)))})
-    public AuthDtos.Account me(AccountAuthenticationToken authentication) { return authentication.getAccount(); }
+    public AuthDtos.Account me(@Parameter(hidden = true) AccountAuthenticationToken authentication) { return authentication.getAccount(); }
 }

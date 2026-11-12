@@ -22,26 +22,33 @@ public class AuthService {
     private final String audience;
     private final String dummyHash;
     private final AccountProfileService profiles;
+    private final SignupPolicyService signupPolicy;
     /** 계정 저장·비밀번호·토큰 발급·현재 프로필 조회 기능을 연결한다. */
     public AuthService(UserAccountRepository users, PasswordEncoder passwords, JwtEncoder encoder,
-            @Value("${app.jwt.issuer}") String issuer, @Value("${app.jwt.audience}") String audience, AccountProfileService profiles) {
+            @Value("${app.jwt.issuer}") String issuer, @Value("${app.jwt.audience}") String audience,
+            AccountProfileService profiles, SignupPolicyService signupPolicy) {
         this.users = users; this.passwords = passwords; this.encoder = encoder;
         this.issuer = issuer; this.audience = audience;
         this.profiles = profiles;
+        this.signupPolicy = signupPolicy;
         // 없는 이메일도 비밀번호 비교를 수행하도록 비교용 해시를 준비한다.
         this.dummyHash = passwords.encode(UUID.randomUUID().toString());
     }
     /** 환자 계정을 저장하고 중복 이메일은 가입 충돌로 안내한다. */
     public AuthDtos.Account signup(AuthDtos.Signup input) {
-        // 1. 비밀번호 규칙을 확인하고 환자 계정을 저장한다.
+        // 1. 비밀번호 규칙과 사용자가 동의한 안내 버전을 확인한다.
         validatePassword(input.password());
+        signupPolicy.validate(input.agreements());
         try {
+            // 2. 전화번호의 하이픈을 제거하고 서버 시각으로 동의를 기록해 저장한다.
+            AuthDtos.SignupPolicy policy = signupPolicy.current();
             UserAccount account = users.saveAndFlush(UserAccount.patient(normalize(input.email()),
-                    passwords.encode(input.password()), input.name().strip()));
-            // 2. 비밀번호 해시를 제외한 계정 정보만 반환한다.
+                    passwords.encode(input.password()), input.name(), input.phoneNumber().replace("-", ""),
+                    policy.termsVersion(), policy.privacyVersion(), Instant.now()));
+            // 3. 비밀번호와 동의 기록을 제외한 계정 정보만 반환한다.
             return profiles.profile(account);
         } catch (DataIntegrityViolationException e) {
-            // 3. MySQL 중복 오류만 이메일 충돌로 변환한다.
+            // 4. 저장 실패 중 MySQL 중복 오류만 이메일 충돌로 변환한다.
             Throwable cause = e;
             while (cause != null) {
                 if (cause instanceof java.sql.SQLException sql && "23000".equals(sql.getSQLState()) && sql.getErrorCode() == 1062) {

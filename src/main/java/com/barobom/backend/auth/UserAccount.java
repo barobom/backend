@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import java.util.UUID;
+import java.util.Objects;
 import java.time.Instant;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -30,9 +31,19 @@ public class UserAccount {
 
     /** JPA가 저장된 계정을 복원할 때 사용하는 기본 생성자다. */
     protected UserAccount() { }
-    /** 환자 역할로 계정을 생성한다. */
-    public static UserAccount patient(String email, String passwordHash, String name) {
-        return create(email, passwordHash, name, Role.PATIENT);
+    /** 연락처와 서버에서 확인한 동의 정보를 가진 환자 계정을 생성한다. */
+    public static UserAccount patient(String email, String passwordHash, String name, String phoneNumber,
+            String termsVersion, String privacyVersion, Instant agreedAt) {
+        // 1. 가입 요청으로 병원·관리자 권한을 얻지 못하도록 환자로 고정한다.
+        UserAccount account = create(email, passwordHash, name, Role.PATIENT);
+        // 2. 신규 환자의 연락처와 동의 정보를 채운다. 기존 DB의 빈 값은 변경하지 않는다.
+        account.phoneNumber = Objects.requireNonNull(phoneNumber);
+        account.termsVersion = Objects.requireNonNull(termsVersion);
+        account.privacyVersion = Objects.requireNonNull(privacyVersion);
+        // 3. 같은 가입 요청의 두 필수 동의는 서버의 같은 시각으로 기록한다.
+        account.termsAgreedAt = Objects.requireNonNull(agreedAt);
+        account.privacyAgreedAt = agreedAt;
+        return account;
     }
     /** 병원 승인 전 계정을 생성하며 소속 병원은 아직 연결하지 않는다. */
     public static UserAccount hospitalApplicant(String email, String passwordHash, String name) {

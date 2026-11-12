@@ -18,8 +18,16 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/auth")
 public class AuthController {
     private final AuthService auth;
+    private final SignupPolicyService signupPolicy;
     /** 가입·로그인 처리 기능을 연결한다. */
-    public AuthController(AuthService auth) { this.auth = auth; }
+    public AuthController(AuthService auth, SignupPolicyService signupPolicy) {
+        this.auth = auth;
+        this.signupPolicy = signupPolicy;
+    }
+    /** 가입 전에 동의 화면에서 사용할 현재 안내 버전을 조회한다. */
+    @GetMapping("/signup-policy")
+    @Operation(summary = "현재 회원가입 동의 버전 조회", description = "동의 화면을 표시하기 전에 조회합니다. 반환한 버전을 가입 요청의 agreements에 함께 전달합니다. 안내 본문은 프론트에서 표시합니다.")
+    public AuthDtos.SignupPolicy signupPolicy() { return signupPolicy.current(); }
     /** 입력을 검증한 뒤 환자 계정을 생성한다. */
     @PostMapping("/signup") @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "환자 자체 회원가입", description = "항상 PATIENT를 생성합니다. 병원 역할 입력은 반영하지 않습니다. 비밀번호는 UTF-8 8~72바이트입니다.")

@@ -12,7 +12,7 @@ Spring Boot 기반 병원 예약 프로젝트의 1~4단계 기반입니다. MySQ
 
 - Java 17 / Spring Boot 3.5.16 / Gradle Wrapper 8.14.5
 - MySQL 8.4 / Flyway / JPA (`ddl-auto=validate`)
-- 인증: `/api/v1/auth/signup`, `/api/v1/auth/login`, `/api/v1/auth/me`
+- 인증: `/api/v1/auth/signup-policy`, `/api/v1/auth/signup`, `/api/v1/auth/login`, `/api/v1/auth/me`
 - 시스템 정보: `/api/v1/system/info`
 - 상태 확인: `/actuator/health/liveness`, `/actuator/health/readiness`
 

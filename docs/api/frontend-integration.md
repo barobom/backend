@@ -7,26 +7,54 @@ Swagger UI는 `/swagger-ui/index.html`, 실행 가능한 API의 OpenAPI JSON은 
 | 메서드·경로 | 요청 | 성공 응답 | 주요 오류 |
 |---|---|---|---|
 | GET /api/v1/system/info | 인증 없음 | 200, service·version | 500 |
-| POST /api/v1/auth/signup | email·password·name JSON | 201, id·email·name·role·hospitalId | 400 INVALID_REQUEST, 409 EMAIL_EXISTS |
-| POST /api/v1/auth/login | email·password JSON | 200, accessToken·tokenType·expiresIn | 400 INVALID_REQUEST, 401 INVALID_CREDENTIALS |
-| GET /api/v1/auth/me | Authorization: Bearer 헤더 | 200, 계정 정보 | 401 UNAUTHORIZED 또는 INVALID_TOKEN |
+| GET /api/v1/auth/signup-policy | 인증 없음 | 200, termsVersion·privacyVersion | 500 |
+| POST /api/v1/auth/signup | email·password·name·phoneNumber·agreements JSON | 201, 계정 정보·phoneNumber·role·hospitalId·approvalStatus | 400 INVALID_REQUEST / AGREEMENT_VERSION_MISMATCH, 409 EMAIL_EXISTS |
+| POST /api/v1/auth/login | email·password JSON | 200, accessToken·tokenType·expiresIn·role·approvalStatus·hospitalId | 400 INVALID_REQUEST, 401 INVALID_CREDENTIALS |
+| GET /api/v1/auth/me | Authorization: Bearer 헤더 | 200, 현재 계정·권한·승인 정보 | 401 UNAUTHORIZED |
 | GET /actuator/health/readiness | 인증 없음 | 200, status=UP | DB 장애 시 503 |
 
 공개 가입 결과는 항상 PATIENT이며 hospitalId=null이다. role/hospitalId 입력으로 병원 권한을 얻을 수 없다. 병원 계정 승인 기능은 미구현이다. 이메일은 앞뒤 공백 제거와 소문자 정규화를 하고 비밀번호는 UTF-8 기준 8~72바이트다. BCrypt cost 12를 사용한다.
 
-가입 응답 예시는 가상 값이다.
+## 환자 가입 요청과 응답
+
+먼저 `/api/v1/auth/signup-policy`로 동의 버전을 조회한다. 현재 개발용 응답은 `{ "termsVersion": "v1", "privacyVersion": "v1" }`이다. 같은 버전의 안내를 프론트에서 표시하고 사용자가 두 항목에 동의하면 아래처럼 가입을 요청한다. 본문 문구와 버전은 팀에서 함께 관리한다.
+
+아래는 실제 개인정보가 아닌 설명용 요청이다.
+
+```json
+{
+  "email": "demo@example.invalid",
+  "password": "<입력한 비밀번호>",
+  "name": "가상 환자",
+  "phoneNumber": "010-0000-0000",
+  "agreements": {
+    "termsAgreed": true,
+    "termsVersion": "v1",
+    "privacyAgreed": true,
+    "privacyVersion": "v1"
+  }
+}
+```
+
+전화번호는 `010`으로 시작하는 숫자 11자리 또는 위 하이픈 형식만 받으며 앞뒤 공백을 제거한 뒤 숫자만 저장한다. 내부 공백·국가번호 형식은 지원하지 않는다. SMS·이메일 인증은 하지 않고 전화번호 중복도 허용한다. 두 동의는 필수이며 버전·동의 시각을 제외한 기본 회원 정보만 응답한다. 동의 시각은 서버가 기록하므로 요청에 보내지 않는다.
+
+가입 응답 예시도 가상 값이다.
 
 ```json
 {
   "id": "11111111-1111-4111-8111-111111111111",
   "email": "demo@example.invalid",
   "name": "가상 환자",
+  "phoneNumber": "01000000000",
   "role": "PATIENT",
-  "hospitalId": null
+  "hospitalId": null,
+  "approvalStatus": null
 }
 ```
 
-로그인 성공은 `{ "accessToken": "<응답으로 받은 토큰>", "tokenType": "Bearer", "expiresIn": 900 }` 형식이다. 비밀번호·토큰을 콘솔이나 분석 도구에 기록하지 않는다. access token은 900초 후 만료되며 refresh token·즉시 폐기 API는 없다. 만료되면 다시 로그인한다.
+가입 완료 후에는 별도로 로그인한다. 로그인 응답은 토큰 정보와 `role`, `approvalStatus`, `hospitalId`를 포함한다. 회원별 화면 이동과 접근 기준은 [공통 로그인 설명](../design/authentication.md)을 따른다. 비밀번호·토큰을 콘솔이나 분석 도구에 기록하지 않는다. access token은 900초 후 만료되며 refresh token·개별 토큰 폐기 API는 없다. 만료되면 다시 로그인한다.
+
+기존 회원의 전화번호·동의 정보가 비어 있어도 로그인은 가능하다. 이름·이메일·비밀번호만 보내던 기존 가입 요청은 이제 400이므로 프론트는 전화번호와 `agreements`를 반드시 추가해야 한다.
 
 ## React에서 호출하는 예시
 
@@ -66,8 +94,10 @@ async function login(baseUrl: string, credentials: { email: string; password: st
 | HTTP | code | 프론트 처리 |
 |---|---|---|
 | 400 | INVALID_REQUEST | 입력 형식 확인 |
+| 400 | AGREEMENT_VERSION_MISMATCH | 현재 버전 조회 후 안내를 다시 보여주고 사용자에게 다시 동의받기 |
 | 401 | UNAUTHORIZED, INVALID_CREDENTIALS, INVALID_TOKEN | 인증 입력 또는 재로그인 |
 | 403 | ACCESS_DENIED | 역할·소속 병원 접근 거부 |
+| 403 | HOSPITAL_APPROVAL_REQUIRED | 병원 승인·소속 정보 확인 안내 |
 | 404 | NOT_FOUND | 경로 확인 |
 | 405 | METHOD_NOT_ALLOWED | HTTP 메서드 확인 |
 | 409 | EMAIL_EXISTS | 중복 이메일 안내 |
@@ -81,7 +111,7 @@ CORS는 localhost:3000·localhost:5173을 명시적으로 허용한다. credenti
 `/contracts/mvp-openapi-draft.json`은 지도 병원 탐색, 예약/변경/취소, 병원 월간 예약 집계, 점심·정기 휴무·임시 휴무, 소속 환자 조회의 요청·응답 초안이다. 모든 operation에 PLANNED 표시가 있다. 응답 예시는 설계이며 실제 실행 결과가 아니다.
 
 - 날짜·월은 Asia/Seoul 기준, 예약 시각은 시간대가 있는 ISO 8601이다.
-- 예약자는 JWT sub, 병원 관리자 소속은 JWT hospital_id에서 결정하는 초안이다.
+- 예약자는 인증된 현재 계정 ID로 결정하고, 병원 소속은 DB에서 승인·소속을 확인한 값을 사용한다. 토큰의 과거 hospital_id만 신뢰하지 않는다.
 - 취소 이력은 보존하고 달력의 예약 건수에서 취소를 제외하며 취소 건수는 별도 집계하는 초안이다.
 - 점심·휴무 시간의 신규 예약은 차단한다. 진료 일정 변경 시 기존 예약과 충돌하면 409로 거부하고 자동 취소하지 않는 정책을 제안한다.
 - 예약 생성·변경·취소는 Idempotency-Key와 버전 충돌 처리, 트랜잭션 내 정원 재검사를 구현해야 한다. 아직 저장 구조나 업무 서비스는 없다.

@@ -30,9 +30,9 @@ public class AuthController {
     public AuthDtos.SignupPolicy signupPolicy() { return signupPolicy.current(); }
     /** 입력을 검증한 뒤 환자 계정을 생성한다. */
     @PostMapping("/signup") @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "환자 자체 회원가입", description = "항상 PATIENT를 생성합니다. 병원 역할 입력은 반영하지 않습니다. 비밀번호는 UTF-8 8~72바이트입니다.")
+    @Operation(summary = "환자 자체 회원가입", description = "이름·이메일·휴대전화·비밀번호와 필수 동의로 가입합니다. 먼저 signup-policy를 조회하고 두 동의를 true로, 버전은 조회한 값으로 보냅니다. 휴대전화는 010 숫자 11자리 또는 010-0000-0000 형식이며 숫자만 저장합니다. 전화번호·이메일 인증은 없습니다. 권한은 PATIENT로 고정하고 동의 시각은 서버가 기록합니다. 비밀번호는 UTF-8 8~72바이트입니다.")
     @ApiResponses({@ApiResponse(responseCode = "201", description = "가입 완료"),
-        @ApiResponse(responseCode = "400", description = "입력 오류", content = @Content(schema = @Schema(implementation = ApiError.class))),
+        @ApiResponse(responseCode = "400", description = "INVALID_REQUEST: 필수 입력·동의·형식 오류 / AGREEMENT_VERSION_MISMATCH: 현재와 다른 동의 버전", content = @Content(schema = @Schema(implementation = ApiError.class))),
         @ApiResponse(responseCode = "409", description = "EMAIL_EXISTS", content = @Content(schema = @Schema(implementation = ApiError.class)))})
     public AuthDtos.Account signup(@Valid @RequestBody AuthDtos.Signup input) { return auth.signup(input); }
     /** 같은 로그인 요청으로 환자·병원·관리자의 권한과 상태를 반환한다. */

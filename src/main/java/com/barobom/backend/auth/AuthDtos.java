@@ -26,9 +26,9 @@ public final class AuthDtos {
     }
     /** 필수 동의 여부와 사용자가 확인한 안내 버전이다. 동의 시각은 서버에서 기록한다. */
     public record Agreements(
-            @NotNull @AssertTrue Boolean termsAgreed,
+            @Schema(description = "필수 이용약관 동의. true여야 가입 가능", example = "true") @NotNull @AssertTrue Boolean termsAgreed,
             @Schema(example = "v1") @NotBlank @Size(max = 30) String termsVersion,
-            @NotNull @AssertTrue Boolean privacyAgreed,
+            @Schema(description = "필수 개인정보 수집·이용 동의. true여야 가입 가능", example = "true") @NotNull @AssertTrue Boolean privacyAgreed,
             @Schema(example = "v1") @NotBlank @Size(max = 30) String privacyVersion) { }
     /** 프론트가 가입 전에 확인할 현재 이용약관·개인정보 안내 버전이다. */
     public record SignupPolicy(String termsVersion, String privacyVersion) { }

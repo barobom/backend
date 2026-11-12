@@ -17,15 +17,23 @@ public class Hospital {
     @CreationTimestamp @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
     @UpdateTimestamp @Column(name = "updated_at", nullable = false) private Instant updatedAt;
 
+    /** JPA가 저장된 병원을 복원할 때 사용하는 기본 생성자다. */
     protected Hospital() { }
+    /** 승인된 가입 신청의 정보로 병원 객체를 생성한다. */
     public static Hospital register(HospitalInformation information) {
+        // 1. 병원 객체와 식별자를 생성한다.
         Hospital hospital = new Hospital();
         hospital.id = UUID.randomUUID();
+        // 2. 승인된 병원 정보를 연결한다. 저장과 승인 처리는 서비스에서 담당한다.
         hospital.information = information;
         return hospital;
     }
+    /** 병원 ID를 반환한다. */
     public UUID getId() { return id; }
+    /** 병원 기본 정보와 주소를 반환한다. */
     public HospitalInformation getInformation() { return information; }
+    /** 병원 정보가 생성된 시각을 반환한다. */
     public Instant getCreatedAt() { return createdAt; }
+    /** 병원 정보의 마지막 수정 시각을 반환한다. */
     public Instant getUpdatedAt() { return updatedAt; }
 }

@@ -8,7 +8,7 @@ import java.time.Instant;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
-/** Private persistence model; credentials are never returned as an API object. */
+/** 공통 로그인 계정을 저장하는 엔티티이며 API 응답으로 직접 노출하지 않는다. */
 @Entity
 @Table(name = "user_accounts", schema = "barobom")
 public class UserAccount {
@@ -17,7 +17,9 @@ public class UserAccount {
     @Column(name = "password_hash", nullable = false, length = 100) private String passwordHash;
     @Column(nullable = false, length = 50) private String name;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 32) private Role role;
+    // 승인 전 병원 계정은 소속이 없으므로 역할만으로 승인 여부를 판단하지 않는다.
     @JdbcTypeCode(SqlTypes.CHAR) @Column(name = "hospital_id", length = 36) private UUID hospitalId;
+    // 기존 계정의 전화번호·동의 정보를 임의로 채우지 않도록 NULL을 허용한다.
     @Column(name = "phone_number", length = 20) private String phoneNumber;
     @Column(name = "terms_version", length = 30) private String termsVersion;
     @Column(name = "terms_agreed_at") private Instant termsAgreedAt;
@@ -26,34 +28,53 @@ public class UserAccount {
     @CreationTimestamp @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
     @UpdateTimestamp @Column(name = "updated_at", nullable = false) private Instant updatedAt;
 
+    /** JPA가 저장된 계정을 복원할 때 사용하는 기본 생성자다. */
     protected UserAccount() { }
+    /** 환자 역할로 계정을 생성한다. */
     public static UserAccount patient(String email, String passwordHash, String name) {
         return create(email, passwordHash, name, Role.PATIENT);
     }
-    /** Creates an unapproved account; hospital access must also require approval and a hospital ID. */
+    /** 병원 승인 전 계정을 생성하며 소속 병원은 아직 연결하지 않는다. */
     public static UserAccount hospitalApplicant(String email, String passwordHash, String name) {
         return create(email, passwordHash, name, Role.HOSPITAL_ADMIN);
     }
+    /** 공통 계정 정보와 서버가 결정한 역할로 새 계정을 만든다. */
     private static UserAccount create(String email, String passwordHash, String name, Role role) {
+        // 1. 새 계정 객체와 식별자를 생성한다.
         UserAccount account = new UserAccount();
         account.id = UUID.randomUUID();
+        // 2. 로그인 정보와 회원 이름, 역할을 설정한다.
         account.email = email;
         account.passwordHash = passwordHash;
         account.name = name;
         account.role = role;
+        // 3. 생성한 계정을 반환한다. 실제 저장은 Repository에서 처리한다.
         return account;
     }
+    /** 계정 ID를 반환한다. */
     public UUID getId() { return id; }
+    /** 로그인 이메일을 반환한다. */
     public String getEmail() { return email; }
+    /** 로그인 검증용 비밀번호 해시를 반환한다. API 응답에는 포함하지 않는다. */
     public String getPasswordHash() { return passwordHash; }
+    /** 환자 또는 병원 담당자의 이름을 반환한다. */
     public String getName() { return name; }
+    /** 계정의 회원 권한을 반환한다. */
     public Role getRole() { return role; }
+    /** 소속 병원 ID를 반환하며 승인 전에는 NULL일 수 있다. */
     public UUID getHospitalId() { return hospitalId; }
+    /** 환자 또는 담당자의 휴대전화 번호를 반환한다. */
     public String getPhoneNumber() { return phoneNumber; }
+    /** 동의한 이용약관 버전을 반환한다. */
     public String getTermsVersion() { return termsVersion; }
+    /** 이용약관에 동의한 시각을 반환한다. */
     public Instant getTermsAgreedAt() { return termsAgreedAt; }
+    /** 동의한 개인정보 안내 버전을 반환한다. */
     public String getPrivacyVersion() { return privacyVersion; }
+    /** 개인정보 수집·이용에 동의한 시각을 반환한다. */
     public Instant getPrivacyAgreedAt() { return privacyAgreedAt; }
+    /** 계정 생성 시각을 반환한다. */
     public Instant getCreatedAt() { return createdAt; }
+    /** 계정의 마지막 수정 시각을 반환한다. */
     public Instant getUpdatedAt() { return updatedAt; }
 }

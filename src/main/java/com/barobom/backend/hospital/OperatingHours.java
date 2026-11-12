@@ -13,24 +13,35 @@ public class OperatingHours {
     @Column(name = "break_start") private LocalTime breakStart;
     @Column(name = "break_end") private LocalTime breakEnd;
 
+    /** JPA가 운영 시간 값을 복원할 때 사용하는 기본 생성자다. */
     protected OperatingHours() { }
+    /** 진료·점심시간 없이 정기 휴무일을 생성한다. */
     public static OperatingHours closedDay() {
         OperatingHours hours = new OperatingHours();
+        // 휴무일의 시간 값은 모두 NULL로 유지한다.
         hours.closed = true;
         return hours;
     }
+    /** 진료 시간과 선택한 점심시간으로 진료일을 생성한다. */
     public static OperatingHours openDay(LocalTime openTime, LocalTime closeTime,
             LocalTime breakStart, LocalTime breakEnd) {
+        // 1. 기본값 closed=false인 진료일에 시작·종료 시간을 설정한다.
         OperatingHours hours = new OperatingHours();
         hours.openTime = openTime;
         hours.closeTime = closeTime;
+        // 2. 점심시간을 설정한다. 점심시간이 없으면 두 값 모두 NULL이다.
         hours.breakStart = breakStart;
         hours.breakEnd = breakEnd;
         return hours;
     }
+    /** 정기 휴무 여부를 반환한다. */
     public boolean isClosed() { return closed; }
+    /** 진료 시작 시각을 반환한다. */
     public LocalTime getOpenTime() { return openTime; }
+    /** 진료 종료 시각을 반환한다. */
     public LocalTime getCloseTime() { return closeTime; }
+    /** 점심시간 시작 시각을 반환한다. */
     public LocalTime getBreakStart() { return breakStart; }
+    /** 점심시간 종료 시각을 반환한다. */
     public LocalTime getBreakEnd() { return breakEnd; }
 }

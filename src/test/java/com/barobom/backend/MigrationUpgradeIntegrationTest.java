@@ -19,17 +19,23 @@ class MigrationUpgradeIntegrationTest {
     /** 외부 명령의 결과를 캡처하며 자격 증명과 원문 출력을 테스트 로그에 노출하지 않는다. */
     private record CommandResult(int status, String output) { }
 
+    /** 환경 변수로 외부 명령을 실행하고 종료 코드와 출력을 반환한다. */
     private CommandResult command(List<String> args, Map<String, String> environment) throws Exception {
+        // 1. 비밀번호를 명령 인자 대신 환경 변수로 전달한다.
         ProcessBuilder builder = new ProcessBuilder(args).redirectErrorStream(true);
         builder.environment().putAll(environment);
         Process process = builder.start();
+        // 2. 제한 시간 안에 종료되지 않으면 프로세스를 강제로 정리한다.
         if (!process.waitFor(180, TimeUnit.SECONDS)) {
             process.destroyForcibly();
             throw new IllegalStateException("격리 마이그레이션 DB 명령 시간 초과");
         }
+        // 3. 원문을 로그로 출력하지 않고 호출한 테스트에 결과만 전달한다.
         return new CommandResult(process.exitValue(), new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
     }
+    /** 원본 V2의 계정 한 건이 V3 적용 후에도 보존되는지 검증한다. */
     @Test void upgradesOriginalV2WithoutChangingExistingAccount() throws Exception {
+        // 1. 다른 DB와 구분되는 테스트 전용 컨테이너와 임시 자격 증명을 만든다.
         String container = "barobom-migration-" + UUID.randomUUID();
         String password = UUID.randomUUID().toString();
         String rootPassword = UUID.randomUUID().toString();
@@ -41,6 +47,7 @@ class MigrationUpgradeIntegrationTest {
                     Map.of("MYSQL_PASSWORD", password, "MYSQL_ROOT_PASSWORD", rootPassword));
             assertThat(start.status()).as("격리 마이그레이션 DB 생성").isZero();
             created = true;
+            // 2. 최대 60회 접속을 확인한 뒤 외부 접속 포트를 구한다.
             boolean ready = false;
             for (int attempt = 0; attempt < 60; attempt++) {
                 CommandResult check = command(List.of("docker", "exec", "--env", "MYSQL_PWD", container,
@@ -55,6 +62,7 @@ class MigrationUpgradeIntegrationTest {
             String mapping = ports.output().trim();
             String port = mapping.substring(mapping.lastIndexOf(':') + 1);
             String url = "jdbc:mysql://127.0.0.1:" + port + "/barobom?connectionTimeZone=UTC";
+            // 3. 원본 V1·V2까지만 적용하고 기존 계정 한 건의 값을 보관한다.
             Flyway.configure().dataSource(url, "barobom_upgrade", password).locations("classpath:db/migration")
                     .defaultSchema("barobom").target("2").load().migrate();
             JdbcTemplate jdbc = new JdbcTemplate(new DriverManagerDataSource(url, "barobom_upgrade", password));
@@ -66,6 +74,7 @@ class MigrationUpgradeIntegrationTest {
             Map<String, Object> before = jdbc.queryForMap("select id,email,password_hash,name,role,hospital_id,created_at"
                     + " from barobom.user_accounts where id=?", id.toString());
 
+            // 4. V3를 적용한 뒤 기존 값·계정 수·신규 컬럼·테이블을 확인한다.
             Flyway.configure().dataSource(url, "barobom_upgrade", password).locations("classpath:db/migration")
                     .defaultSchema("barobom").load().migrate();
 
@@ -80,6 +89,7 @@ class MigrationUpgradeIntegrationTest {
                     + " and table_name in ('hospitals','hospital_signup_applications','hospital_application_hours','hospital_operating_hours')",
                     Integer.class)).isEqualTo(4);
         } finally {
+            // 5. 성공·실패와 관계없이 이 테스트가 생성한 DB만 제거한다.
             if (created) {
                 assertThat(command(List.of("docker", "rm", "--force", container), Map.of()).status())
                         .as("직접 생성한 마이그레이션 DB 정리").isZero();

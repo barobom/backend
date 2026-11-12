@@ -153,7 +153,7 @@ class HospitalRegistrationSchemaIntegrationTest {
     @Test void rejectsMissingReferencesAndHospitalLinkOnPatient() {
         // 1. 병원 계정에 존재하지 않는 병원 ID를 연결해 본다.
         UserAccount account = accounts.saveAndFlush(UserAccount.patient(UUID.randomUUID() + "@example.invalid",
-                "test-only-placeholder", "가상 환자"));
+                "test-only-placeholder", "가상 환자", "01000000000", "v1", "v1", Instant.now()));
         UUID pendingAccountId = applicant().getId();
         assertSqlViolation(() -> jdbc.update("update barobom.user_accounts set hospital_id=? where id=?",
                 UUID.randomUUID().toString(), pendingAccountId.toString()), 1452);

@@ -43,8 +43,11 @@ class AuthIntegrationTest {
     private MockHttpServletRequestBuilder body(String route, Map<String, ?> value) throws Exception {
         return post(route).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(value));
     }
-    /** 기존 환자 가입 요청을 만든다. */
-    private Map<String,String> signup(String email) { return Map.of("email",email,"password",PASSWORD,"name","가상 환자"); }
+    /** 연락처와 필수 동의를 포함한 환자 가입 요청을 만든다. */
+    private Map<String,Object> signup(String email) {
+        return Map.of("email", email, "password", PASSWORD, "name", "가상 환자", "phoneNumber", "01000000000",
+                "agreements", Map.of("termsAgreed", true, "termsVersion", "v1", "privacyAgreed", true, "privacyVersion", "v1"));
+    }
     /** 가상 환자를 가입·로그인시켜 실제 발급 토큰을 얻는다. */
     private String patientToken() throws Exception {
         String email = email();
@@ -77,7 +80,7 @@ class AuthIntegrationTest {
     }
     /** 환자 가입 요청으로 병원 권한을 얻을 수 없는지 확인한다. */
     @Test void cannotGrantHospitalRoleAtSignup() throws Exception {
-        Map<String,String> request=new HashMap<>(signup(email()));
+        Map<String,Object> request=new HashMap<>(signup(email()));
         request.put("role","HOSPITAL_ADMIN"); request.put("hospitalId",UUID.randomUUID().toString());
         mvc.perform(body("/api/v1/auth/signup",request)).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.role").value("PATIENT")).andExpect(jsonPath("$.hospitalId").isEmpty());
@@ -103,7 +106,7 @@ class AuthIntegrationTest {
     }
     /** 잘못된 비밀번호 길이와 JSON 입력을 차단하는지 확인한다. */
     @Test void rejectsInvalidPasswordByteLengthAndMalformedBody() throws Exception {
-        Map<String,String> input=new HashMap<>(signup(email())); input.put("password","가".repeat(25));
+        Map<String,Object> input=new HashMap<>(signup(email())); input.put("password","가".repeat(25));
         mvc.perform(body("/api/v1/auth/signup",input)).andExpect(status().isBadRequest());
         mvc.perform(post("/api/v1/auth/signup").contentType(MediaType.APPLICATION_JSON).content("{"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));

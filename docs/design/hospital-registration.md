@@ -82,7 +82,7 @@
 
 접수 성공 후 로그인 화면으로 이동한다. 공통 로그인 응답의 role은 HOSPITAL_ADMIN, approvalStatus는 PENDING, hospitalId는 null이다. `/hospital-applications/me`와 `/auth/me`는 가능하고 `/hospital/**`는 HOSPITAL_APPROVAL_REQUIRED로 차단한다.
 
-본인 신청 조회는 담당자 정보·신청 당시 병원 정보·운영 일정·현재 status·submittedAt·reviewedAt·rejectionReason·확인된 hospitalId를 반환한다. 이후 심사 결과가 바뀌면 기존 토큰으로 다시 조회해 최신 상태를 확인할 수 있다. 승인 API가 이미 구현됐다는 의미는 아니며, 현재 테스트에서는 심사 결과만 테스트 DB에 직접 준비한다.
+본인 신청 조회는 담당자 정보·신청 당시 병원 정보·운영 일정·현재 status·submittedAt·reviewedAt·rejectionReason·확인된 hospitalId를 반환한다. 인증 때 확인한 계정 소속과 조회 시점의 승인 병원이 같을 때만 hospitalId를 제공한다. 이후 심사 결과가 바뀌면 기존 토큰으로 다시 조회해 최신 상태를 확인할 수 있다. 승인 API가 이미 구현됐다는 의미는 아니며, 현재 테스트에서는 심사 결과만 테스트 DB에 직접 준비한다.
 
 ## 오류와 중복 기준
 

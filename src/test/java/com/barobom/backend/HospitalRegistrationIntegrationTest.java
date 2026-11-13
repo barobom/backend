@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.*;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -36,12 +37,14 @@ import org.springframework.test.web.servlet.MockMvc;
 class HospitalRegistrationIntegrationTest {
     private static final String PATH = "/api/v1/hospital-applications";
     private static final String PASSWORD = UUID.randomUUID().toString();
+    private static final AtomicInteger BUSINESS_SEQUENCE = new AtomicInteger(800_000);
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired UserAccountRepository accounts;
     @Autowired HospitalRepository hospitals;
     @Autowired PasswordEncoder passwords;
+    @Autowired HospitalRegistrationService registrations;
     // 저장 실패 실험 한 건에서만 일정 저장을 실패시킨다. 다른 호출은 실제 Repository를 사용한다.
     @MockitoSpyBean HospitalApplicationHoursRepository schedules;
 
@@ -49,7 +52,7 @@ class HospitalRegistrationIntegrationTest {
     private String email() { return UUID.randomUUID() + "@example.invalid"; }
 
     /** 실사업자 정보와 관계없는 형식 확인용 번호를 만든다. */
-    private String businessNumber() { return "000" + String.format(Locale.ROOT, "%07d", ThreadLocalRandom.current().nextInt(10_000_000)); }
+    private String businessNumber() { return "000" + String.format(Locale.ROOT, "%07d", BUSINESS_SEQUENCE.incrementAndGet()); }
 
     /** 평일·토요일 진료와 일요일 휴무인 월~일 일정 요청을 만든다. */
     private List<Map<String, Object>> hours() {
@@ -184,7 +187,7 @@ class HospitalRegistrationIntegrationTest {
     }
 
     /** 잘못된 병원·담당자 정보는 계정을 저장하기 전에 거절한다. */
-    @ParameterizedTest @MethodSource("invalidFields")
+    @ParameterizedTest(name = "{index}: {0}.{1}") @MethodSource("invalidFields")
     void rejectsInvalidField(String parent, String field, String value) throws Exception {
         String email = email(); Map<String, Object> input = submission(email); object(input, parent).put(field, value);
         rejects(email, input, "INVALID_REQUEST");
@@ -403,6 +406,26 @@ class HospitalRegistrationIntegrationTest {
                 .andExpect(jsonPath("$.status").value(status)).andExpect(jsonPath("$.reviewedAt").isNotEmpty());
         if (status.equals("REJECTED")) response.andExpect(jsonPath("$.rejectionReason").value("가상 정보 보완 안내")).andExpect(jsonPath("$.hospitalId").isEmpty());
         else response.andExpect(jsonPath("$.hospitalId").value(hospitalId)).andExpect(jsonPath("$.rejectionReason").isEmpty());
+    }
+
+    /** 인증 시점의 소속과 현재 신청의 승인 결과가 다르면 병원 ID를 응답하지 않는다. */
+    @ParameterizedTest @ValueSource(strings = {"PENDING", "APPROVED"})
+    void checksCurrentApplicationAgainstEarlierAccountProfile(String status) throws Exception {
+        // 1. 실제 DB에 신청서를 만들고 인증 직후 상태가 바뀐 상황의 이전 프로필을 준비한다.
+        String email = email();
+        String id = json.readTree(submit(submission(email)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsByteArray()).path("id").asText();
+        UserAccount account = accounts.findByEmail(email).orElseThrow();
+        AuthDtos.Account earlier = AuthDtos.Account.from(account, HospitalApplicationStatus.APPROVED, UUID.randomUUID());
+        // 2. 승인된 경우도 이전 프로필과 다른 병원에 연결된 현재 결과를 테스트 DB에 준비한다.
+        if (status.equals("APPROVED")) {
+            UUID hospitalId = hospitals.saveAndFlush(Hospital.register(new HospitalInformation("가상 변경 병원", "INTERNAL_MEDICINE",
+                    businessNumber(), "가상 주소", null, "020000000"))).getId();
+            jdbc.update("update barobom.user_accounts set hospital_id=? where id=?", hospitalId.toString(), account.getId().toString());
+            jdbc.update("update barobom.hospital_signup_applications set status='APPROVED',reviewed_by=?,reviewed_at=UTC_TIMESTAMP(6),approved_hospital_id=? where id=?",
+                    account(Role.SYSTEM_ADMIN).getId().toString(), hospitalId.toString(), id);
+        }
+        // 3. HTTP 인증 이후 호출되는 실제 조회 서비스가 이전 소속을 그대로 반환하지 않는지 확인한다.
+        assertThat(registrations.own(earlier).hospitalId()).isNull();
     }
 
     /** 공개 동의 조회와 실행 Swagger에서 병원 신청·본인 조회 계약을 확인한다. */

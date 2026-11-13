@@ -171,8 +171,10 @@ class HospitalRegistrationSchemaIntegrationTest {
     }
     /** 동의 버전과 시각은 함께 저장해야 하는지 검증한다. */
     @Test void requiresConsentVersionAndTimestampTogether() {
-        // 1. 동의 시각 없이 버전만 저장하면 차단되는지 확인한다.
+        // 1. 동의 기록이 없는 기존 계정 상태를 명시적으로 준비한 뒤 불완전한 저장을 확인한다.
         UserAccount account = applicant();
+        jdbc.update("update barobom.user_accounts set terms_version=NULL,terms_agreed_at=NULL,privacy_version=NULL,privacy_agreed_at=NULL where id=?",
+                account.getId().toString());
         for (String column : new String[]{"terms_version", "privacy_version"}) {
             assertSqlViolation(() -> jdbc.update("update barobom.user_accounts set " + column + "='v1' where id=?",
                     account.getId().toString()), 3819);

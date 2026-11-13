@@ -98,9 +98,11 @@ public class HospitalRegistrationService {
         // 2. 요청에서 계정 ID를 받지 않고 인증된 본인의 계정으로만 신청서를 찾는다.
         HospitalSignupApplication application = applications.findByApplicantAccountId(caller.id()).orElseThrow(() ->
                 new ApiException(HttpStatus.NOT_FOUND, "APPLICATION_NOT_FOUND", "가입 신청을 찾을 수 없습니다."));
-        // 3. 신청 당시 정보와 현재 심사 결과·확인된 소속을 함께 반환한다.
+        // 3. 인증 뒤 심사 결과가 바뀌었을 수도 있으므로 승인 상태와 병원 소속을 다시 대조한다.
+        UUID hospitalId = application.getStatus() == HospitalApplicationStatus.APPROVED
+                && Objects.equals(caller.hospitalId(), application.getApprovedHospitalId()) ? caller.hospitalId() : null;
         return response(application, new HospitalRegistrationDtos.Applicant(caller.id(), caller.email(), caller.name(), caller.phoneNumber()),
-                schedules.findByIdOwnerIdOrderByIdDayOfWeekAsc(application.getId()), caller.hospitalId());
+                schedules.findByIdOwnerIdOrderByIdDayOfWeekAsc(application.getId()), hospitalId);
     }
 
     /** 월~일이 한 번씩 있는지 확인하고 진료·점심·휴무 규칙에 맞는 일정을 만든다. */

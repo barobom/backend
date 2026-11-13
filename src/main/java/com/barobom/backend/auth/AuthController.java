@@ -37,14 +37,14 @@ public class AuthController {
     public AuthDtos.Account signup(@Valid @RequestBody AuthDtos.Signup input) { return auth.signup(input); }
     /** 같은 로그인 요청으로 환자·병원·관리자의 권한과 상태를 반환한다. */
     @PostMapping("/login")
-    @Operation(summary = "모든 회원 공통 로그인", description = "이메일·비밀번호로 로그인하고 role, approvalStatus, hospitalId, hospitalStatus를 반환합니다. 승인 대기·반려·이용 정지 병원도 로그인과 내 정보 조회는 가능하지만 병원 관리 API에는 접근할 수 없습니다. 토큰은 900초 유효하며 재발급 토큰은 제공하지 않습니다.")
+    @Operation(summary = "모든 회원 공통 로그인", description = "이메일·비밀번호로 로그인하고 role, accountStatus, approvalStatus, hospitalId, hospitalStatus를 반환합니다. 이용 정지 환자와 승인 대기·반려·이용 정지 병원도 로그인과 내 정보 조회는 가능하지만 병원 관리 API에는 접근할 수 없습니다. 토큰은 900초 유효하며 재발급 토큰은 제공하지 않습니다.")
     @ApiResponses({@ApiResponse(responseCode = "200", description = "토큰 발급"),
         @ApiResponse(responseCode = "400", description = "입력 오류", content = @Content(schema = @Schema(implementation = ApiError.class))),
         @ApiResponse(responseCode = "401", description = "INVALID_CREDENTIALS", content = @Content(schema = @Schema(implementation = ApiError.class)))})
     public AuthDtos.Token login(@Valid @RequestBody AuthDtos.Login input) { return auth.login(input); }
     /** 인증 과정에서 DB로 확인한 현재 회원 정보와 승인 상태를 반환한다. */
     @GetMapping("/me")
-    @Operation(summary = "현재 회원 권한과 병원 승인 상태", description = "현재 DB의 회원 정보와 승인 상태를 반환합니다. 환자·관리자는 approvalStatus·hospitalId·hospitalStatus가 null입니다. 병원 ID는 승인된 병원과 현재 소속이 일치하고 실제 병원이 있을 때만 반환합니다. 이용 정지 병원도 확인된 소속 ID와 hospitalStatus=SUSPENDED를 반환하므로 정지 안내 화면을 표시합니다.")
+    @Operation(summary = "현재 회원 권한과 병원 승인 상태", description = "현재 DB의 회원 정보와 승인·이용 상태를 반환합니다. accountStatus=SUSPENDED인 환자는 이용 정지 안내 화면으로 이동합니다. 환자·관리자는 approvalStatus·hospitalId·hospitalStatus가 null입니다. 병원 ID는 승인된 병원과 현재 소속이 일치하고 실제 병원이 있을 때만 반환합니다. 이용 정지 병원도 확인된 소속 ID와 hospitalStatus=SUSPENDED를 반환하므로 정지 안내 화면을 표시합니다.")
     @SecurityRequirement(name = "bearerAuth")
     @ApiResponses({@ApiResponse(responseCode = "200", description = "계정 정보"),
         @ApiResponse(responseCode = "401", description = "인증 없음·만료·유효하지 않은 계정", content = @Content(schema = @Schema(implementation = ApiError.class))),

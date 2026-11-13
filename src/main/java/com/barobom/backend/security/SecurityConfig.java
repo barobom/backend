@@ -2,6 +2,8 @@ package com.barobom.backend.security;
 
 import com.barobom.backend.common.*;
 import com.barobom.backend.auth.Role;
+import com.barobom.backend.auth.AccountStatus;
+import org.springframework.security.authorization.AuthorizationDecision;
 import com.barobom.backend.hospital.HospitalStatus;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
@@ -74,10 +76,14 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.POST, "/api/v1/hospital-applications").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/auth/signup-policy", "/api/v1/system/info", "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/contracts/mvp-openapi-draft.json").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login").permitAll()
+                    // 정지 회원도 본인 상태를 확인할 수 있다. 나머지 비공개 경로는 이용 상태를 검사한다.
+                    .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
                     .requestMatchers("/api/v1/admin/**").hasRole("SYSTEM_ADMIN")
                     .requestMatchers("/api/v1/hospital/**").hasRole("HOSPITAL_ADMIN")
                     .requestMatchers("/api/v1/patient/**").hasRole("PATIENT")
-                    .anyRequest().authenticated())
+                    .anyRequest().access((authentication, context) -> new AuthorizationDecision(
+                            authentication.get() instanceof AccountAuthenticationToken token
+                                    && token.getAccount().accountStatus() == AccountStatus.ACTIVE)))
                 // 3. 로그인 실패와 권한 부족을 구분해 응답한다.
                 .exceptionHandling(e -> e.authenticationEntryPoint((req,res,ex) -> writeError(json,req,res,401,"UNAUTHORIZED","로그인이 필요합니다."))
                     .accessDeniedHandler((req,res,ex) -> writeAccessDenied(json,req,res)))
@@ -111,12 +117,17 @@ public class SecurityConfig {
     }
     /** 승인·소속 미확인과 이용 정지를 구분하고 다른 권한 부족은 일반 오류로 응답한다. */
     private static void writeAccessDenied(ObjectMapper json, HttpServletRequest req, HttpServletResponse res) throws IOException {
-        // 1. 병원 관리 경로에서 현재 병원 계정이 차단됐는지 확인한다.
+        // 1. 정지 회원의 업무 요청은 역할 부족과 구분해 정지 안내를 보낸다.
         var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication instanceof AccountAuthenticationToken token && token.getAccount().accountStatus() == AccountStatus.SUSPENDED) {
+            writeError(json, req, res, 403, "ACCOUNT_SUSPENDED", "이용 정지된 회원입니다. 관리자에게 문의해 주세요.");
+            return;
+        }
+        // 2. 병원 관리 경로에서는 병원 이용 정지와 승인·소속 미확인을 구분한다.
         if (req.getRequestURI().startsWith("/api/v1/hospital/")
                 && authentication instanceof AccountAuthenticationToken token
                 && token.getAccount().role() == Role.HOSPITAL_ADMIN && !token.getAccount().canAccessHospital()) {
-            // 2. 정지 병원은 승인 대기와 다른 안내를 보내고 재로그인으로 우회할 수 없게 한다.
+            // 정지 병원은 승인 대기와 다른 안내를 보내고 재로그인으로 우회할 수 없게 한다.
             boolean suspended = token.getAccount().hospitalStatus() == HospitalStatus.SUSPENDED;
             writeError(json, req, res, 403, suspended ? "HOSPITAL_SUSPENDED" : "HOSPITAL_APPROVAL_REQUIRED",
                     suspended ? "이용 정지된 병원입니다. 관리자에게 문의해 주세요." : "병원 승인과 소속 정보를 확인해 주세요.");

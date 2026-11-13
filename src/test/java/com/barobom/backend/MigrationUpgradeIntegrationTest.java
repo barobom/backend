@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
-/** 별도로 소유한 임시 MySQL에서 원본 V2→V3 업그레이드와 기존 계정 보존을 검증한다. */
+/** 별도로 소유한 임시 MySQL에서 원본 V2→V5 업그레이드와 기존 계정 보존을 검증한다. */
 class MigrationUpgradeIntegrationTest {
     /** 외부 명령의 결과를 캡처하며 자격 증명과 원문 출력을 테스트 로그에 노출하지 않는다. */
     private record CommandResult(int status, String output) { }
@@ -33,7 +33,7 @@ class MigrationUpgradeIntegrationTest {
         // 3. 원문을 로그로 출력하지 않고 호출한 테스트에 결과만 전달한다.
         return new CommandResult(process.exitValue(), new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
     }
-    /** 원본 V2의 계정 한 건이 V3 적용 후에도 보존되는지 검증한다. */
+    /** 원본 V2의 계정이 V5 적용 후에도 보존되는지 검증한다. */
     @Test void upgradesOriginalV2WithoutChangingExistingAccount() throws Exception {
         // 1. 다른 DB와 구분되는 테스트 전용 컨테이너와 임시 자격 증명을 만든다.
         String container = "barobom-migration-" + UUID.randomUUID();
@@ -74,29 +74,36 @@ class MigrationUpgradeIntegrationTest {
             Map<String, Object> before = jdbc.queryForMap("select id,email,password_hash,name,role,hospital_id,created_at"
                     + " from barobom.user_accounts where id=?", id.toString());
 
+            UUID administratorId = UUID.randomUUID();
+            jdbc.update("insert into barobom.user_accounts (id,email,password_hash,name,role,created_at) values (?,?,?,?,?,?)",
+                    administratorId.toString(), "operator@example.invalid", "test-only-placeholder", "기존 가상 관리자", "SYSTEM_ADMIN", createdAt);
             // 4. V3까지 운영하던 병원 한 건을 준비하고 V4 추가 후에도 기존 정보를 유지하는지 확인한다.
             Flyway.configure().dataSource(url, "barobom_upgrade", password).locations("classpath:db/migration")
                     .defaultSchema("barobom").target("3").load().migrate();
             UUID hospitalId = UUID.randomUUID();
             jdbc.update("insert into barobom.hospitals (id,name,department_code,business_registration_number,address,phone_number) values (?,?,?,?,?,?)",
                     hospitalId.toString(), "기존 가상 병원", "INTERNAL_MEDICINE", "9000000000", "가상 주소", "02-000-0000");
-            var hospitalBefore = jdbc.queryForMap("select id,name,department_code,business_registration_number,address,phone_number,created_at,updated_at"
-                    + " from barobom.hospitals where id=?", hospitalId.toString());
+            jdbc.update("insert into barobom.user_accounts (id,email,password_hash,name,role,hospital_id,created_at) values (?,?,?,?,?,?,?)",
+                    UUID.randomUUID().toString(), "hospital@example.invalid", "test-only-placeholder", "기존 가상 담당자", "HOSPITAL_ADMIN", hospitalId.toString(), createdAt);
+            // V4에서 이미 정지한 병원의 상태·처리 기록도 V5가 바꾸면 안 된다.
+            Flyway.configure().dataSource(url, "barobom_upgrade", password).locations("classpath:db/migration")
+                    .defaultSchema("barobom").target("4").load().migrate();
+            jdbc.update("update barobom.hospitals set status='SUSPENDED',status_changed_by=?,status_changed_at=? where id=?",
+                    administratorId.toString(), createdAt, hospitalId.toString());
+            var hospitalBefore = jdbc.queryForMap("select * from barobom.hospitals where id=?", hospitalId.toString());
             Flyway.configure().dataSource(url, "barobom_upgrade", password).locations("classpath:db/migration")
                     .defaultSchema("barobom").load().migrate();
 
             assertThat(jdbc.queryForMap("select id,email,password_hash,name,role,hospital_id,created_at"
                     + " from barobom.user_accounts where id=?", id.toString())).isEqualTo(before);
-            assertThat(jdbc.queryForObject("select count(*) from barobom.user_accounts", Integer.class)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select count(*) from barobom.user_accounts", Integer.class)).isEqualTo(3);
             assertThat(jdbc.queryForMap("select phone_number,terms_version,terms_agreed_at,privacy_version,privacy_agreed_at"
                     + " from barobom.user_accounts where id=?", id.toString()).values()).containsOnlyNulls();
             assertThat(jdbc.queryForObject("select count(*) from barobom.flyway_schema_history where success", Integer.class))
-                    .isEqualTo(4);
-            assertThat(jdbc.queryForMap("select id,name,department_code,business_registration_number,address,phone_number,created_at,updated_at"
-                    + " from barobom.hospitals where id=?", hospitalId.toString())).isEqualTo(hospitalBefore);
-            assertThat(jdbc.queryForObject("select status from barobom.hospitals where id=?", String.class, hospitalId.toString())).isEqualTo("ACTIVE");
-            assertThat(jdbc.queryForMap("select status_changed_by,status_changed_at from barobom.hospitals where id=?", hospitalId.toString())
-                    .values()).containsOnlyNulls();
+                    .isEqualTo(5);
+            assertThat(jdbc.queryForMap("select * from barobom.hospitals where id=?", hospitalId.toString())).isEqualTo(hospitalBefore);
+            assertThat(jdbc.queryForList("select status from barobom.user_accounts", String.class)).containsOnly("ACTIVE");
+            assertThat(jdbc.queryForObject("select count(*) from barobom.user_accounts where status_changed_by is not null or status_changed_at is not null", Integer.class)).isZero();
             assertThat(jdbc.queryForObject("select count(*) from information_schema.tables where table_schema='barobom'"
                     + " and table_name in ('hospitals','hospital_signup_applications','hospital_application_hours','hospital_operating_hours')",
                     Integer.class)).isEqualTo(4);

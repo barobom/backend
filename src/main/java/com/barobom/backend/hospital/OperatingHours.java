@@ -3,15 +3,18 @@ package com.barobom.backend.hospital;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import java.time.LocalTime;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /** 한 요일의 진료·점심시간 또는 정기 휴무를 나타내며 신청/실제 일정에서 함께 사용한다. */
 @Embeddable
 public class OperatingHours {
     @Column(nullable = false, columnDefinition = "boolean") private boolean closed;
-    @Column(name = "open_time") private LocalTime openTime;
-    @Column(name = "close_time") private LocalTime closeTime;
-    @Column(name = "break_start") private LocalTime breakStart;
-    @Column(name = "break_end") private LocalTime breakEnd;
+    // 진료 시각은 시간대 없는 값이다. JVM 기본 시간대로 변환하지 않고 JDBC 4.2로 직접 저장한다.
+    @JdbcTypeCode(SqlTypes.LOCAL_TIME) @Column(name = "open_time") private LocalTime openTime;
+    @JdbcTypeCode(SqlTypes.LOCAL_TIME) @Column(name = "close_time") private LocalTime closeTime;
+    @JdbcTypeCode(SqlTypes.LOCAL_TIME) @Column(name = "break_start") private LocalTime breakStart;
+    @JdbcTypeCode(SqlTypes.LOCAL_TIME) @Column(name = "break_end") private LocalTime breakEnd;
 
     /** JPA가 운영 시간 값을 복원할 때 사용하는 기본 생성자다. */
     protected OperatingHours() { }

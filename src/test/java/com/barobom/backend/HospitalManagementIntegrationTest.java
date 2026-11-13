@@ -280,11 +280,19 @@ class HospitalManagementIntegrationTest {
     /** DB에서도 잘못된 상태·기록 누락·없는 처리자 ID를 저장하지 못하게 한다. */
     @Test void enforcesDatabaseStatusConstraints() {
         Hospital hospital = hospital("가상 상태 제약 병원"); String id = hospital.getId().toString();
-        assertThatThrownBy(() -> jdbc.update("update barobom.hospitals set status='PENDING' where id=?", id)).isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> jdbc.update("update barobom.hospitals set status='SUSPENDED' where id=?", id)).isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> jdbc.update("update barobom.hospitals set status_changed_at=current_timestamp(6) where id=?", id)).isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> jdbc.update("update barobom.hospitals set status='SUSPENDED',status_changed_by=?,status_changed_at=current_timestamp(6) where id=?",
-                UUID.randomUUID().toString(), id)).isInstanceOf(DataIntegrityViolationException.class);
+        assertDatabaseConstraint(() -> jdbc.update("update barobom.hospitals set status='PENDING' where id=?", id), 3819);
+        assertDatabaseConstraint(() -> jdbc.update("update barobom.hospitals set status='SUSPENDED' where id=?", id), 3819);
+        assertDatabaseConstraint(() -> jdbc.update("update barobom.hospitals set status_changed_at=current_timestamp(6) where id=?", id), 3819);
+        assertDatabaseConstraint(() -> jdbc.update("update barobom.hospitals set status='SUSPENDED',status_changed_by=?,status_changed_at=current_timestamp(6) where id=?",
+                UUID.randomUUID().toString(), id), 1452);
+    }
+
+    /** Spring 예외 분류와 무관하게 실제 MySQL CHECK(3819)·외래 키(1452) 오류를 확인한다. */
+    private void assertDatabaseConstraint(Runnable action, int errorCode) {
+        assertThatThrownBy(action::run).isInstanceOfSatisfying(org.springframework.dao.DataAccessException.class, failure -> {
+            assertThat(failure.getMostSpecificCause()).isInstanceOf(java.sql.SQLException.class);
+            assertThat(((java.sql.SQLException) failure.getMostSpecificCause()).getErrorCode()).isEqualTo(errorCode);
+        });
     }
 
     /** Swagger의 실제 2개 경로·인증·입력 enum·예약 수 null 계약을 확인한다. */

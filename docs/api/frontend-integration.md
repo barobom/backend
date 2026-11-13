@@ -10,10 +10,10 @@ Swagger UI는 `/swagger-ui/index.html`, 실행 가능한 API의 OpenAPI JSON은 
 | GET /api/v1/auth/signup-policy | 인증 없음 | 200, termsVersion·privacyVersion | 500 |
 | POST /api/v1/auth/signup | email·password·name·phoneNumber·agreements JSON | 201, 계정 정보·phoneNumber·role·hospitalId·approvalStatus | 400 INVALID_REQUEST / AGREEMENT_VERSION_MISMATCH, 409 EMAIL_EXISTS |
 | POST /api/v1/auth/login | email·password JSON | 200, accessToken·tokenType·expiresIn·role·approvalStatus·hospitalId | 400 INVALID_REQUEST, 401 INVALID_CREDENTIALS |
-| GET /api/v1/auth/me | Authorization: Bearer 헤더 | 200, 현재 계정·권한·승인 정보 | 401 UNAUTHORIZED |
+| GET /api/v1/auth/me | Authorization: Bearer 헤더 | 200, 현재 계정·권한·승인 정보 | 401 UNAUTHORIZED, 503 AUTHENTICATION_UNAVAILABLE |
 | GET /api/v1/hospital-applications/policy | 인증 없음 | 200, 공통 두 동의·병원 정보 동의 버전 | 500 |
 | POST /api/v1/hospital-applications | account·hospital·hospitalInfoAgreement·operatingHours JSON | 201, 신청 정보·status=PENDING | 400 입력·버전 오류, 409 이메일·기등록 병원 충돌 |
-| GET /api/v1/hospital-applications/me | Authorization: Bearer 헤더 | 200, 본인 신청·현재 상태·반려 사유 | 401 UNAUTHORIZED, 403 ACCESS_DENIED, 404 APPLICATION_NOT_FOUND |
+| GET /api/v1/hospital-applications/me | Authorization: Bearer 헤더 | 200, 본인 신청·현재 상태·반려 사유 | 401 UNAUTHORIZED, 403 ACCESS_DENIED, 404 APPLICATION_NOT_FOUND, 503 AUTHENTICATION_UNAVAILABLE |
 | GET /actuator/health/readiness | 인증 없음 | 200, status=UP | DB 장애 시 503 |
 
 환자 가입은 PATIENT를, 별도 병원 가입 신청은 HOSPITAL_ADMIN 계정을 만든다. 병원은 PENDING, hospitalId=null로 시작하므로 병원 관리 권한은 없다. role/hospitalId/status 입력으로 권한·승인 상태를 바꿀 수 없다. 관리자 승인 API는 미구현이다. 이메일은 앞뒤 공백 제거와 소문자 정규화를 하고 비밀번호는 UTF-8 기준 8~72바이트다. BCrypt cost 12를 사용한다.
@@ -116,6 +116,7 @@ async function login(baseUrl: string, credentials: { email: string; password: st
 | 409 | HOSPITAL_ALREADY_REGISTERED | 이미 승인된 병원인지 확인 안내 |
 | 415 | UNSUPPORTED_MEDIA_TYPE | Content-Type: application/json 확인 |
 | 500 | INTERNAL_ERROR | requestId를 전달하여 서버 로그 확인 |
+| 503 | AUTHENTICATION_UNAVAILABLE | 서버의 계정 상태 조회 장애. 토큰을 삭제하지 않고 잠시 후 재시도 안내 |
 
 CORS는 localhost:3000·localhost:5173을 명시적으로 허용한다. credentials/cookie 인증은 사용하지 않는다. 운영 프론트 주소가 정해지면 배포 설정의 CORS_ALLOWED_ORIGINS에 정확한 scheme·host·port를 추가한다. `*` 허용으로 대체하지 않는다. CORS는 브라우저 출처 정책이며 인증·권한 검사를 대신하지 않는다.
 

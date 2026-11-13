@@ -43,7 +43,8 @@ public class HospitalRegistrationController {
     @ApiResponses({@ApiResponse(responseCode = "200", description = "본인 신청과 현재 심사 결과"),
         @ApiResponse(responseCode = "401", description = "UNAUTHORIZED", content = @Content(schema = @Schema(implementation = ApiError.class))),
         @ApiResponse(responseCode = "403", description = "ACCESS_DENIED: 환자·플랫폼 관리자", content = @Content(schema = @Schema(implementation = ApiError.class))),
-        @ApiResponse(responseCode = "404", description = "APPLICATION_NOT_FOUND", content = @Content(schema = @Schema(implementation = ApiError.class)))})
+        @ApiResponse(responseCode = "404", description = "APPLICATION_NOT_FOUND", content = @Content(schema = @Schema(implementation = ApiError.class))),
+        @ApiResponse(responseCode = "503", description = "AUTHENTICATION_UNAVAILABLE: 계정 상태 조회 장애, 토큰을 유지하고 재시도", content = @Content(schema = @Schema(implementation = ApiError.class)))})
     public HospitalRegistrationDtos.Application own(@Parameter(hidden = true) AccountAuthenticationToken authentication) {
         return registrations.own(authentication.getAccount());
     }

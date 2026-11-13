@@ -1,7 +1,7 @@
 package com.barobom.backend.auth;
 
 import com.barobom.backend.common.ApiException;
-import java.nio.charset.StandardCharsets;
+import static com.barobom.backend.auth.AccountInputRules.*;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
@@ -42,7 +42,7 @@ public class AuthService {
         try {
             // 2. 전화번호의 하이픈을 제거하고 서버 시각으로 동의를 기록해 저장한다.
             AuthDtos.SignupPolicy policy = signupPolicy.current();
-            UserAccount account = users.saveAndFlush(UserAccount.patient(normalize(input.email()),
+            UserAccount account = users.saveAndFlush(UserAccount.patient(normalizeEmail(input.email()),
                     passwords.encode(input.password()), input.name(), input.phoneNumber().replace("-", ""),
                     policy.termsVersion(), policy.privacyVersion(), Instant.now()));
             // 3. 비밀번호와 동의 기록을 제외한 계정 정보만 반환한다.
@@ -63,7 +63,7 @@ public class AuthService {
     public AuthDtos.Token login(AuthDtos.Login input) {
         // 1. 계정을 찾고 비밀번호를 검증한다. 미등록 계정도 해시 비교를 수행한다.
         validatePassword(input.password());
-        Optional<UserAccount> found = users.findByEmail(normalize(input.email()));
+        Optional<UserAccount> found = users.findByEmail(normalizeEmail(input.email()));
         boolean matches = passwords.matches(input.password(), found.map(UserAccount::getPasswordHash).orElse(dummyHash));
         if (found.isEmpty() || !matches) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "이메일 또는 비밀번호를 확인해 주세요.");
@@ -81,13 +81,5 @@ public class AuthService {
                 JwsHeader.with(MacAlgorithm.HS256).build(), claims.build())).getTokenValue();
         // 4. 프론트가 회원별 페이지로 이동할 수 있도록 상태를 함께 반환한다.
         return new AuthDtos.Token(token, "Bearer", 900, profile.role(), profile.approvalStatus(), profile.hospitalId());
-    }
-    /** 로그인 이메일의 앞뒤 공백을 제거하고 소문자로 통일한다. */
-    private static String normalize(String email) { return email.strip().toLowerCase(Locale.ROOT); }
-    /** BCrypt가 처리할 수 있는 비밀번호 바이트 길이인지 확인한다. */
-    private static void validatePassword(String password) {
-        int size = password.getBytes(StandardCharsets.UTF_8).length;
-        if (size < 8 || size > 72) throw new ApiException(HttpStatus.BAD_REQUEST,
-                "INVALID_REQUEST", "비밀번호는 UTF-8 기준 8~72바이트여야 합니다.");
     }
 }

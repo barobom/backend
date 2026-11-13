@@ -57,7 +57,7 @@ class HospitalRegistrationSchemaIntegrationTest {
     /** 병원이 연결되지 않은 가상 신청자 계정을 저장한다. */
     private UserAccount applicant() {
         return accounts.saveAndFlush(UserAccount.hospitalApplicant(UUID.randomUUID() + "@example.invalid",
-                "test-only-placeholder", "가상 담당자"));
+                "test-only-placeholder", "가상 담당자", "01000000000", "v1", "v1", Instant.now()));
     }
     /** 가상 신청자와 병원 정보로 승인 대기 신청서를 저장한다. */
     private HospitalSignupApplication application() {

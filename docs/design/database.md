@@ -1,6 +1,6 @@
 # 회원가입·병원 승인 데이터 기반
 
-로컬·CI·GCP 개발 VM은 MySQL 8.4를 사용한다. UUID는 CHAR(36), 시각은 UTC TIMESTAMP(6)로 저장한다. Flyway가 스키마를 변경하고 Hibernate는 `ddl-auto=validate`로 매핑을 확인한다. 적용된 V1~V3는 수정하지 않고 V4로 병원 이용 상태를 확장한다.
+로컬·CI·GCP 개발 VM은 MySQL 8.4를 사용한다. UUID는 CHAR(36), 시각은 UTC TIMESTAMP(6)로 저장한다. Flyway가 스키마를 변경하고 Hibernate는 `ddl-auto=validate`로 매핑을 확인한다. 적용된 V1~V4는 수정하지 않고 V5로 환자 계정 이용 상태를 확장한다.
 
 ## 테이블과 관계
 
@@ -40,7 +40,7 @@ V3는 신규 병원을 먼저 생성하고 계정 제약·외래 키를 변경�
 
 기존 DB에 실재하지 않는 hospital_id가 있다면 FK 추가가 실패한다. 그런 행을 자동 삭제하거나 가짜 병원을 만들지 않는다. MySQL DDL 전체가 하나의 트랜잭션으로 롤백된다고 가정하지 않으며, 적용 실패 시 부분 적용 여부와 Flyway 이력을 확인해서 원인을 보완해야 한다.
 
-검증은 `python3 scripts/verify.py <실행-ID>`로 실행한다. 일반 통합 테스트는 실행기가 소유한 임시 MySQL에서 동작하고, 업그레이드 테스트는 별도의 임시 MySQL 컨테이너에서 원본 V2와 가상 계정 1건을 준비한 뒤 V3·V4를 적용한다. V3 기준 기존 병원 1건도 준비해 V4 후 정보 보존과 ACTIVE 기본값을 확인한다. 각 컨테이너는 생성한 실행에서 정리한다. 로그·결과 JSON은 별도 파일이나 Git 아티팩트로 보관하지 않는다.
+검증은 `python3 scripts/verify.py <실행-ID>`로 실행한다. 일반 통합 테스트는 실행기가 소유한 임시 MySQL에서 동작하고, 업그레이드 테스트는 별도의 임시 MySQL 컨테이너에서 원본 V2부터 가상 계정을 준비하고 V3·V4·V5를 적용한다. 기존 세 역할 계정의 ACTIVE 기본값과 V4에서 이미 정지한 병원 정보의 보존을 확인한다. 각 컨테이너는 생성한 실행에서 정리한다. 로그·결과 JSON은 별도 파일이나 Git 아티팩트로 보관하지 않는다.
 
 병원 가입 신청은 이 저장 모델을 사용해 계정·신청서·일정 7행을 한 트랜잭션으로 저장한다. 신청 시 실제 hospitals·hospital_operating_hours는 만들지 않는다. 같은 사업자 번호의 다른 이메일 신청은 대기 상태로 접수할 수 있으며, 이미 승인된 병원이 있으면 접수를 거절한다. 승인 시 사업자 중복은 사전 조회와 hospitals의 UNIQUE 제약으로 최종 확인한다. 같은 신청은 행 잠금으로 한 번만 처리하고 다른 신청의 동일 사업자 동시 승인도 한 곳만 성공한다. 신규 마이그레이션은 추가하지 않는다.
 
@@ -54,4 +54,14 @@ V3는 신규 병원을 먼저 생성하고 계정 제약·외래 키를 변경�
 | hospitals | status_changed_by | 마지막 정지·해제를 처리한 user_accounts 관리자 ID. 처리 전 null |
 | hospitals | status_changed_at | 마지막 처리 UTC 시각. 처리 전 null |
 
-가입 심사 상태는 hospital_signup_applications.status에 그대로 두며 정지로 변경하지 않는다. 상태 범위·처리자/시각 쌍·처리자 FK를 DB에서 검사하고 병원명·ID 정렬용 인덱스를 추가한다. 전체 변경 이력·예약·회원 이용 정지 테이블은 추가하지 않는다. 자세한 규칙은 [관리자 병원 관리](hospital-management.md)를 따른다.
+가입 심사 상태는 hospital_signup_applications.status에 그대로 두며 정지로 변경하지 않는다. 상태 범위·처리자/시각 쌍·처리자 FK를 DB에서 검사하고 병원명·ID 정렬용 인덱스를 추가한다. 전체 변경 이력·예약 테이블은 추가하지 않는다. 환자 계정 정지는 다음 V5 확장을 따른다. 자세한 규칙은 [관리자 병원 관리](hospital-management.md)를 따른다.
+
+## 환자 계정 이용 상태 확장 (V5)
+
+| 테이블 | 추가 컬럼 | 역할 |
+|---|---|---|
+| user_accounts | status | ACTIVE·SUSPENDED. 기존·신규 계정 기본값 ACTIVE |
+| user_accounts | status_changed_by | 마지막 정지·해제를 처리한 user_accounts 관리자 ID. 처리 전 null |
+| user_accounts | status_changed_at | 마지막 처리 UTC 시각. 처리 전 null |
+
+신규 테이블은 없다. 상태·처리 기록 쌍·처리자 FK를 검사하고 병원·관리자 계정은 ACTIVE 및 빈 처리 기록으로 제한한다. role·created_at·id 인덱스로 환자 최근 가입순 조회를 지원한다. 병원 자체 정지는 hospitals.status를 유지한다. 자세한 규칙은 [관리자 회원 관리](patient-management.md)를 따른다.

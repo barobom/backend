@@ -1,10 +1,11 @@
 # 바로봄 백엔드
 
-Spring Boot 기반 병원 예약 백엔드입니다. MySQL·개발 환경·오류 처리·환자 가입·병원 가입 신청·관리자 승인·병원 검색 및 이용 정지/해제·공통 인증/권한·GCP VM 자동 배포·Swagger를 제공합니다. 환자용 지도 병원 검색·예약·관리자 회원 관리는 후속 범위입니다.
+Spring Boot 기반 병원 예약 백엔드입니다. MySQL·개발 환경·오류 처리·환자 가입·병원 가입 신청·관리자 승인·병원 검색 및 이용 정지/해제·환자 검색 및 회원 관리·공통 인증/권한·GCP VM 자동 배포·Swagger를 제공합니다. 환자용 지도 병원 검색·예약은 후속 범위입니다.
 
 - [개발 Swagger](https://barobom.34-22-92-131.sslip.io/swagger-ui/index.html)
 - [실행 API JSON](https://barobom.34-22-92-131.sslip.io/v3/api-docs)
 - [미구현 업무 계약 JSON](https://barobom.34-22-92-131.sslip.io/contracts/mvp-openapi-draft.json)
+- [관리자 회원 관리](docs/design/patient-management.md)
 - [관리자 병원 관리](docs/design/hospital-management.md)
 - [프론트 연동 안내](docs/api/frontend-integration.md)
 - [병원 가입 신청 API와 요청 예시](docs/design/hospital-registration.md)
@@ -19,6 +20,7 @@ Spring Boot 기반 병원 예약 백엔드입니다. MySQL·개발 환경·오�
 - 병원 가입: `/api/v1/hospital-applications/policy`, `/api/v1/hospital-applications`, `/api/v1/hospital-applications/me`
 - 관리자 심사: `/api/v1/admin/hospital-applications`의 상태별 건수·목록·상세·승인·반려
 - 관리자 병원 관리: `GET /api/v1/admin/hospitals` 검색·목록, `PATCH /api/v1/admin/hospitals/{id}/status` 이용 정지·해제
+- 관리자 회원 관리: `GET /api/v1/admin/patients` 이름·이메일 검색과 마스킹 목록, `PATCH /api/v1/admin/patients/{id}/status` 이용 정지·해제
 - 시스템 정보: `/api/v1/system/info`
 - 상태 확인: `/actuator/health/liveness`, `/actuator/health/readiness`
 

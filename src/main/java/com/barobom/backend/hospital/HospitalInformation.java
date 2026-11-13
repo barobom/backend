@@ -27,6 +27,10 @@ public class HospitalInformation {
         this.addressDetail = addressDetail;
         this.phoneNumber = phoneNumber;
     }
+    /** 신청 당시 정보와 실제 병원 정보가 서로 영향을 주지 않도록 값을 복사한다. */
+    public HospitalInformation copy() {
+        return new HospitalInformation(name, departmentCode, businessRegistrationNumber, address, addressDetail, phoneNumber);
+    }
     /** 병원명을 반환한다. */
     public String getName() { return name; }
     /** 주 진료과 코드를 반환한다. */

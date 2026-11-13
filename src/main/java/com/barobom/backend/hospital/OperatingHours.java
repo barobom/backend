@@ -34,6 +34,10 @@ public class OperatingHours {
         hours.breakEnd = breakEnd;
         return hours;
     }
+    /** 신청 일정과 실제 운영 일정이 같은 객체를 공유하지 않도록 값을 복사한다. */
+    public OperatingHours copy() {
+        return closed ? closedDay() : openDay(openTime, closeTime, breakStart, breakEnd);
+    }
     /** 정기 휴무 여부를 반환한다. */
     public boolean isClosed() { return closed; }
     /** 진료 시작 시각을 반환한다. */

@@ -59,6 +59,15 @@ public class UserAccount {
         this.termsAgreedAt = Objects.requireNonNull(agreedAt);
         this.privacyAgreedAt = agreedAt;
     }
+    /** 승인된 병원을 담당자 계정의 실제 소속으로 연결한다. */
+    public void assignHospital(UUID hospitalId) {
+        // 1. 승인 전 병원 담당자 계정인지 확인한다.
+        if (role != Role.HOSPITAL_ADMIN || this.hospitalId != null) {
+            throw new IllegalStateException("승인 전 병원 계정만 소속을 연결할 수 있습니다.");
+        }
+        // 2. 관리자가 승인하면서 만든 실제 병원을 연결한다.
+        this.hospitalId = Objects.requireNonNull(hospitalId);
+    }
     /** 공통 계정 정보와 서버가 결정한 역할로 새 계정을 만든다. */
     private static UserAccount create(String email, String passwordHash, String name, Role role) {
         // 1. 새 계정 객체와 식별자를 생성한다.

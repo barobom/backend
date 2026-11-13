@@ -15,7 +15,6 @@ import org.springframework.http.*;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -103,7 +102,7 @@ public class SecurityConfig {
     /** 계정 DB 장애는 재시도 가능한 503으로, 잘못된 토큰은 기존 401로 안내한다. */
     private static void writeAuthenticationFailure(ObjectMapper json, HttpServletRequest req, HttpServletResponse res,
             AuthenticationException failure) throws IOException {
-        if (failure instanceof AuthenticationServiceException) {
+        if (failure instanceof AccountLookupUnavailableException) {
             writeError(json, req, res, 503, "AUTHENTICATION_UNAVAILABLE", "일시적으로 계정 상태를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.");
             return;
         }

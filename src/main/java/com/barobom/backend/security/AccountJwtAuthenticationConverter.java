@@ -5,7 +5,6 @@ import java.util.List;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.dao.DataAccessException;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
-import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -32,7 +31,7 @@ public class AccountJwtAuthenticationConverter implements Converter<Jwt, Abstrac
                     new OAuth2AuthenticationException(BearerTokenErrors.invalidToken("현재 계정을 확인할 수 없습니다.")));
         } catch (DataAccessException | TransactionException failure) {
             // DB 장애를 토큰 오류로 오해하지 않도록 구분하고 내부 접속 정보는 전달하지 않는다.
-            throw new AuthenticationServiceException("현재 계정 상태를 확인할 수 없습니다.");
+            throw new AccountLookupUnavailableException();
         }
 
         // 2. 미승인·반려·소속 불일치 병원은 로그인만 유지하고 병원 관리 권한은 주지 않는다.

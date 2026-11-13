@@ -18,6 +18,9 @@ public class UserAccount {
     @Column(name = "password_hash", nullable = false, length = 100) private String passwordHash;
     @Column(nullable = false, length = 50) private String name;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 32) private Role role;
+    @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20) private AccountStatus status;
+    @JdbcTypeCode(SqlTypes.CHAR) @Column(name = "status_changed_by", length = 36) private UUID statusChangedBy;
+    @Column(name = "status_changed_at") private Instant statusChangedAt;
     // 승인 전 병원 계정은 소속이 없으므로 역할만으로 승인 여부를 판단하지 않는다.
     @JdbcTypeCode(SqlTypes.CHAR) @Column(name = "hospital_id", length = 36) private UUID hospitalId;
     // 기존 계정의 전화번호·동의 정보를 임의로 채우지 않도록 NULL을 허용한다.
@@ -68,6 +71,17 @@ public class UserAccount {
         // 2. 관리자가 승인하면서 만든 실제 병원을 연결한다.
         this.hospitalId = Objects.requireNonNull(hospitalId);
     }
+    /** 환자의 이용 상태와 마지막 처리 기록을 함께 바꾸며 같은 상태 요청은 유지한다. */
+    public void changePatientStatus(AccountStatus next, UUID administratorId, Instant changedAt) {
+        // 1. 병원 담당자와 관리자 계정은 환자 이용 정지 대상으로 다루지 않는다.
+        if (role != Role.PATIENT) throw new IllegalStateException("환자 계정만 이용 상태를 변경할 수 있습니다.");
+        // 2. 재시도로 기록이 덮어써지지 않도록 상태가 같으면 유지한다.
+        if (status == next) return;
+        // 3. 서버에서 확인한 관리자·시각과 새 상태를 함께 기록한다.
+        status = Objects.requireNonNull(next);
+        statusChangedBy = Objects.requireNonNull(administratorId);
+        statusChangedAt = Objects.requireNonNull(changedAt);
+    }
     /** 공통 계정 정보와 서버가 결정한 역할로 새 계정을 만든다. */
     private static UserAccount create(String email, String passwordHash, String name, Role role) {
         // 1. 새 계정 객체와 식별자를 생성한다.
@@ -78,9 +92,16 @@ public class UserAccount {
         account.passwordHash = passwordHash;
         account.name = name;
         account.role = role;
+        account.status = AccountStatus.ACTIVE;
         // 3. 생성한 계정을 반환한다. 실제 저장은 Repository에서 처리한다.
         return account;
     }
+    /** 현재 서비스 이용 상태를 반환한다. */
+    public AccountStatus getStatus() { return status; }
+    /** 마지막 정지·해제를 처리한 관리자 ID를 반환한다. */
+    public UUID getStatusChangedBy() { return statusChangedBy; }
+    /** 마지막 상태 변경 시각을 반환하며 처리 전에는 null이다. */
+    public Instant getStatusChangedAt() { return statusChangedAt; }
     /** 계정 ID를 반환한다. */
     public UUID getId() { return id; }
     /** 로그인 이메일을 반환한다. */

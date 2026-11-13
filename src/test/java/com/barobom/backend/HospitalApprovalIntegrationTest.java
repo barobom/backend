@@ -187,7 +187,7 @@ class HospitalApprovalIntegrationTest {
                 .andExpect(jsonPath("$.rejectedCount").value(rejectedBefore + 1));
         // 동일 접수 시각의 정렬도 확인하도록 두 신청을 같은 미래 시각으로 준비한다.
         Application fourth = application();
-        jdbc.update("update barobom.hospital_signup_applications set created_at='2099-01-01 00:00:00' where id in (?,?)", first.id().toString(), fourth.id().toString());
+        jdbc.update("update barobom.hospital_signup_applications set created_at='2030-01-01 00:00:00' where id in (?,?)", first.id().toString(), fourth.id().toString());
         List<String> expected = jdbc.queryForList("select id from barobom.hospital_signup_applications where status='PENDING' order by created_at desc,id desc", String.class);
         for (int page = 0; page < 2; page++) {
             mvc.perform(get(PATH).param("page", Integer.toString(page)).param("size", "1").header("Authorization", "Bearer " + token))

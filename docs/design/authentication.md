@@ -2,9 +2,24 @@
 
 환자·병원·플랫폼 관리자는 모두 `POST /api/v1/auth/login`에 이메일과 비밀번호를 보내 로그인한다. 공개 회원가입은 여전히 PATIENT만 생성한다. 병원 가입 신청과 관리자 승인 API는 후속 작업이다.
 
+## 환자 회원가입
+
+1. `GET /api/v1/auth/signup-policy`로 현재 이용약관·개인정보 안내 버전을 조회한다. 로그인은 필요 없다.
+2. 프론트에서 해당 버전의 안내 본문을 보여주고 사용자의 두 필수 동의를 받는다.
+3. 이름·이메일·전화번호·비밀번호와 `agreements`를 `POST /api/v1/auth/signup`으로 보낸다.
+4. 서버는 입력과 동의 버전을 검증하고 연락처·동의 기록을 가진 환자 계정을 저장한다. 가입 완료 응답은 201이며 로그인은 별도로 한다.
+
+필수 동의에는 `termsAgreed=true`, `termsVersion`, `privacyAgreed=true`, `privacyVersion`이 모두 필요하다. 현재 개발용 버전은 각각 `v1`이다. 본문을 변경할 때는 프론트 안내와 `SignupPolicyService`의 버전을 함께 갱신한다. 본문 관리 기능은 이번 범위가 아니다.
+
+휴대전화는 `01000000000` 또는 `010-0000-0000`을 허용하고 숫자 11자리로 저장한다. 전화번호의 앞뒤 공백은 제거하며 내부 공백·국가번호·다른 접두 번호는 받지 않는다. 전화번호 중복은 허용하고 본인 인증 수단으로 사용하지 않는다. 이름·이메일의 앞뒤 공백도 제거하며 비밀번호는 변경하지 않는다.
+
+필수 입력·동의 누락, 동의 거부, 잘못된 형식은 400 INVALID_REQUEST다. 현재와 다른 동의 버전은 400 AGREEMENT_VERSION_MISMATCH다. 버전이 바뀌면 프론트는 현재 안내를 다시 보여주고 사용자에게 다시 동의를 받아야 한다. 중복 이메일은 기존과 같이 409 EMAIL_EXISTS다.
+
+동의 시각은 클라이언트 입력을 사용하지 않고 서버에서 두 동의에 같은 시각으로 기록한다. 동의 버전·시각과 비밀번호 해시는 가입 응답에 포함하지 않는다. 기존 계정의 빈 연락처·동의 정보를 임의로 채우거나, 로그인할 때 새 동의를 기록하지 않는다. DB 마이그레이션은 추가하지 않고 앞 단계의 계정 컬럼을 사용한다.
+
 ## 프론트에서 사용하는 응답
 
-로그인은 기존 `accessToken`, `tokenType`, `expiresIn`에 `role`, `approvalStatus`, `hospitalId`를 추가해 반환한다. `GET /api/v1/auth/me`는 id, email, name, phoneNumber와 같은 권한·승인 정보를 반환한다. 전화번호가 아직 없는 기존 계정은 phoneNumber가 null이다. 전화번호 필수 가입 요청은 다음 가입 작업에서 추가한다.
+로그인은 기존 `accessToken`, `tokenType`, `expiresIn`에 `role`, `approvalStatus`, `hospitalId`를 추가해 반환한다. `GET /api/v1/auth/me`는 id, email, name, phoneNumber와 같은 권한·승인 정보를 반환한다. 전화번호가 아직 없는 기존 계정은 phoneNumber가 null이며 신규 환자 가입에는 전화번호가 필수다.
 
 | role | approvalStatus | hospitalId | 이동할 화면 |
 |---|---|---|---|

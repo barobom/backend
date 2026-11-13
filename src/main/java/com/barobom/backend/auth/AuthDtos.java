@@ -1,5 +1,6 @@
 package com.barobom.backend.auth;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.UUID;
@@ -9,10 +10,28 @@ import com.barobom.backend.hospital.registration.HospitalApplicationStatus;
 public final class AuthDtos {
     /** DTO를 담는 클래스이므로 직접 생성하지 않는다. */
     private AuthDtos() { }
-    /** 환자 가입 정보이며 회원 권한은 서버에서 정한다. */
+    /** 환자 가입 정보이며 전화번호와 필수 동의를 함께 받는다. */
     public record Signup(@NotBlank @Email @Size(max = 254) String email,
             @Schema(format = "password", accessMode = Schema.AccessMode.WRITE_ONLY) @NotBlank @Size(min = 8, max = 72) String password,
-            @NotBlank @Size(max = 50) String name) { }
+            @NotBlank @Size(max = 50) String name,
+            @Schema(description = "국내 휴대전화. 숫자 11자리 또는 010-0000-0000 형식", example = "010-0000-0000")
+            @NotBlank @Pattern(regexp = "^(?:010[0-9]{8}|010-[0-9]{4}-[0-9]{4})$") String phoneNumber,
+            @NotNull @Valid Agreements agreements) {
+        /** 표시용 입력의 앞뒤 공백만 제거하며 비밀번호는 변경하지 않는다. */
+        public Signup {
+            email = email == null ? null : email.strip();
+            name = name == null ? null : name.strip();
+            phoneNumber = phoneNumber == null ? null : phoneNumber.strip();
+        }
+    }
+    /** 필수 동의 여부와 사용자가 확인한 안내 버전이다. 동의 시각은 서버에서 기록한다. */
+    public record Agreements(
+            @Schema(description = "필수 이용약관 동의. true여야 가입 가능", example = "true") @NotNull @AssertTrue Boolean termsAgreed,
+            @Schema(example = "v1") @NotBlank @Size(max = 30) String termsVersion,
+            @Schema(description = "필수 개인정보 수집·이용 동의. true여야 가입 가능", example = "true") @NotNull @AssertTrue Boolean privacyAgreed,
+            @Schema(example = "v1") @NotBlank @Size(max = 30) String privacyVersion) { }
+    /** 프론트가 가입 전에 확인할 현재 이용약관·개인정보 안내 버전이다. */
+    public record SignupPolicy(String termsVersion, String privacyVersion) { }
     /** 환자·병원·관리자가 공통으로 사용하는 로그인 요청이다. */
     public record Login(@NotBlank @Email @Size(max = 254) String email,
             @Schema(format = "password", accessMode = Schema.AccessMode.WRITE_ONLY) @NotBlank @Size(max = 72) String password) { }

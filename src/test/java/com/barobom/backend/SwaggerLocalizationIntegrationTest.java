@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.*;
@@ -24,7 +25,7 @@ class SwaggerLocalizationIntegrationTest {
     @Test void servesKoreanScreenAndScriptWithoutAuthentication() throws Exception {
         for (int attempt = 0; attempt < 2; attempt++) {
             String html = mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk())
-                    .andReturn().getResponse().getContentAsString();
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
             assertThat(html).contains("<html lang=\"ko\">", "바로봄 API 문서", "swagger-ui-bundle.js", "swagger-initializer.js");
             assertThat(html.split("docs/swagger-ui-ko.js", -1)).hasSize(2);
         }
@@ -38,7 +39,7 @@ class SwaggerLocalizationIntegrationTest {
     /** 기본 초기화 파일·문서 선택·Bearer 계약을 유지해 기존 Swagger 호출이 계속 동작하게 한다. */
     @Test void preservesSpringdocInitializationAndBearerContract() throws Exception {
         String initializer = mvc.perform(get("/swagger-ui/swagger-initializer.js")).andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(initializer).contains("SwaggerUIBundle", "SwaggerUIBundle.plugins.DownloadUrl", "/v3/api-docs/swagger-config");
         var config = json.readTree(mvc.perform(get("/v3/api-docs/swagger-config")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray());

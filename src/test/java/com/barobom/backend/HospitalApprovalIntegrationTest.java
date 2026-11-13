@@ -386,7 +386,7 @@ class HospitalApprovalIntegrationTest {
     /** 로그인 후 관리자 역할이 취소되거나 서비스에 예전 프로필이 전달돼도 심사하지 않는다. */
     @Test void rejectsRevokedReviewerRole() throws Exception {
         Application application = application(); Account admin = account(Role.SYSTEM_ADMIN); String token = login(admin.email());
-        AuthDtos.Account earlier = AuthDtos.Account.from(accounts.findById(admin.id()).orElseThrow(), null, null);
+        AuthDtos.Account earlier = AuthDtos.Account.from(accounts.findById(admin.id()).orElseThrow(), null, null, null);
         jdbc.update("update barobom.user_accounts set role='PATIENT' where id=?", admin.id().toString());
         approve(application, token).andExpect(status().isForbidden());
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> approvals.approve(earlier, application.id()))

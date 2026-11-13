@@ -5,6 +5,7 @@ import jakarta.validation.constraints.*;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.UUID;
 import com.barobom.backend.hospital.registration.HospitalApplicationStatus;
+import com.barobom.backend.hospital.HospitalStatus;
 
 /** 가입·로그인 요청과 화면 이동에 필요한 응답을 정의하며 비밀번호 해시는 노출하지 않는다. */
 public final class AuthDtos {
@@ -40,19 +41,21 @@ public final class AuthDtos {
             @Schema(nullable = true, description = "기존 미입력 계정은 null") String phoneNumber, Role role,
             @Schema(nullable = true, description = "승인과 소속이 확인된 병원 ID. 그 외에는 null") UUID hospitalId,
             @Schema(nullable = true, description = "병원 가입 심사 상태. 환자·관리자 또는 신청이 없으면 null")
-            HospitalApplicationStatus approvalStatus) {
+            HospitalApplicationStatus approvalStatus,
+            @Schema(nullable = true, description = "승인과 소속이 확인된 병원의 이용 상태. 그 외에는 null") HospitalStatus hospitalStatus) {
         /** 비밀번호를 제외한 계정 정보와 확인된 병원 상태를 응답으로 변환한다. */
-        public static Account from(UserAccount account, HospitalApplicationStatus approvalStatus, UUID hospitalId) {
+        public static Account from(UserAccount account, HospitalApplicationStatus approvalStatus, UUID hospitalId, HospitalStatus hospitalStatus) {
             return new Account(account.getId(), account.getEmail(), account.getName(), account.getPhoneNumber(),
-                    account.getRole(), hospitalId, approvalStatus);
+                    account.getRole(), hospitalId, approvalStatus, hospitalStatus);
         }
-        /** 병원 역할·승인 완료·유효한 소속이 모두 확인됐는지 반환한다. */
+        /** 병원 역할·승인·소속·이용 가능 상태가 모두 확인됐는지 반환한다. */
         public boolean canAccessHospital() {
-            return role == Role.HOSPITAL_ADMIN && approvalStatus == HospitalApplicationStatus.APPROVED && hospitalId != null;
+            return role == Role.HOSPITAL_ADMIN && approvalStatus == HospitalApplicationStatus.APPROVED && hospitalId != null && hospitalStatus == HospitalStatus.ACTIVE;
         }
     }
     /** 로그인 토큰과 프론트의 페이지 이동에 필요한 권한·승인 상태를 전달한다. */
     public record Token(String accessToken, String tokenType, long expiresIn, Role role,
             @Schema(nullable = true) HospitalApplicationStatus approvalStatus,
-            @Schema(nullable = true) UUID hospitalId) { }
+            @Schema(nullable = true) UUID hospitalId,
+            @Schema(nullable = true, description = "병원 이용 상태. 승인·소속 확인 전이나 다른 역할은 null") HospitalStatus hospitalStatus) { }
 }

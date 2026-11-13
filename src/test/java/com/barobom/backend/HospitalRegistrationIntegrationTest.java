@@ -415,7 +415,7 @@ class HospitalRegistrationIntegrationTest {
         String email = email();
         String id = json.readTree(submit(submission(email)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsByteArray()).path("id").asText();
         UserAccount account = accounts.findByEmail(email).orElseThrow();
-        AuthDtos.Account earlier = AuthDtos.Account.from(account, HospitalApplicationStatus.APPROVED, UUID.randomUUID());
+        AuthDtos.Account earlier = AuthDtos.Account.from(account, HospitalApplicationStatus.APPROVED, UUID.randomUUID(), com.barobom.backend.hospital.HospitalStatus.ACTIVE);
         // 2. 승인된 경우도 이전 프로필과 다른 병원에 연결된 현재 결과를 테스트 DB에 준비한다.
         if (status.equals("APPROVED")) {
             UUID hospitalId = hospitals.saveAndFlush(Hospital.register(new HospitalInformation("가상 변경 병원", "INTERNAL_MEDICINE",

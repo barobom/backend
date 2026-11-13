@@ -80,6 +80,6 @@ public class AuthService {
         String token = encoder.encode(JwtEncoderParameters.from(
                 JwsHeader.with(MacAlgorithm.HS256).build(), claims.build())).getTokenValue();
         // 4. 프론트가 회원별 페이지로 이동할 수 있도록 상태를 함께 반환한다.
-        return new AuthDtos.Token(token, "Bearer", 900, profile.role(), profile.approvalStatus(), profile.hospitalId());
+        return new AuthDtos.Token(token, "Bearer", 900, profile.role(), profile.approvalStatus(), profile.hospitalId(), profile.hospitalStatus());
     }
 }

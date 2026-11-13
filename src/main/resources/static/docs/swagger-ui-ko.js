@@ -12,8 +12,9 @@
     "Select a server": "서버 선택", "Logout": "인증 해제", "Close": "닫기", "Value:": "값:",
     "Parameters": "입력 항목", "No parameters": "입력 항목 없음", "Name": "이름",
     "Description": "설명", "required": "필수", "Request body": "요청 본문",
-    "Responses": "응답", "Code": "상태 코드", "Links": "연결", "No links": "연결 없음",
-    "Media type": "응답 형식", "Controls Accept header.": "응답을 받을 형식을 선택합니다.",
+    "Responses": "응답", "Details": "상세 내용", "Code": "상태 코드", "Links": "연결", "No links": "연결 없음",
+    "Media type": "응답 형식", "Media Type": "응답 형식",
+    "Controls": "응답 형식은 ", "header.": " 헤더로 전달됩니다.", "Controls Accept header.": "응답을 받을 형식을 선택합니다.",
     "Parameter content type": "요청 본문 형식", "Response content type": "응답 본문 형식",
     "Send empty value": "빈 값 보내기", "Example Value": "값 예시", "Example": "예시", "Schema": "데이터 구조",
     "Schemas": "데이터 구조", "Request URL": "요청 주소", "Server response": "서버 응답",
@@ -33,12 +34,12 @@
   }));
 
   // 번역 대상은 Swagger의 화면 요소로 한정한다. 예시·명세·응답과 식별자는 제외한다.
-  const scopes = ["button", "th", "label", ".opblock-section-header", ".tab", ".validation-errors",
+  const scopes = ["button", "th", ".responses-table thead", "label", ".opblock-section-header", ".tab", ".validation-errors",
     ".validation-error", ".body-param__error", ".response-control-media-type",
     ".response-control-media-type__accept-message", ".response-col_links", ".dialog-ux", ".auth-container",
     ".topbar", ".servers-title", ".responses-inner > h4", ".responses-inner > h5",
     ".opblock-description-wrapper", ".parameter__name > span", ".models > h4"].join(",");
-  const protectedContent = ["pre", "code", "textarea", "input", "script", "style", ".renderedMarkdown",
+  const protectedContent = ["pre", "code", "textarea", "input", "option", "script", "style", ".renderedMarkdown",
     ".markdown", ".model", ".model-title__text", ".prop-name", ".prop-type",
     ".opblock-summary-path", ".opblock-summary-description"].join(",");
 

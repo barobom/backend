@@ -10,7 +10,7 @@ import com.barobom.backend.hospital.registration.HospitalApplicationStatus;
 public final class AuthDtos {
     /** DTO를 담는 클래스이므로 직접 생성하지 않는다. */
     private AuthDtos() { }
-    /** 환자 가입 정보이며 전화번호와 필수 동의를 함께 받는다. */
+    /** 환자·병원 가입에 공통으로 사용하는 계정 정보와 필수 동의다. 권한은 서버가 정한다. */
     public record Signup(@NotBlank @Email @Size(max = 254) String email,
             @Schema(format = "password", accessMode = Schema.AccessMode.WRITE_ONLY) @NotBlank @Size(min = 8, max = 72) String password,
             @NotBlank @Size(max = 50) String name,

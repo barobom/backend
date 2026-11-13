@@ -47,6 +47,7 @@ public class AuthController {
     @Operation(summary = "현재 회원 권한과 병원 승인 상태", description = "현재 DB의 회원 정보와 승인 상태를 반환합니다. 환자·관리자는 approvalStatus와 hospitalId가 null입니다. 병원 ID는 승인된 병원과 현재 소속이 일치할 때만 반환합니다.")
     @SecurityRequirement(name = "bearerAuth")
     @ApiResponses({@ApiResponse(responseCode = "200", description = "계정 정보"),
-        @ApiResponse(responseCode = "401", description = "인증 없음·만료·유효하지 않은 계정", content = @Content(schema = @Schema(implementation = ApiError.class)))})
+        @ApiResponse(responseCode = "401", description = "인증 없음·만료·유효하지 않은 계정", content = @Content(schema = @Schema(implementation = ApiError.class))),
+        @ApiResponse(responseCode = "503", description = "AUTHENTICATION_UNAVAILABLE: 계정 상태 조회 장애, 토큰을 유지하고 재시도", content = @Content(schema = @Schema(implementation = ApiError.class)))})
     public AuthDtos.Account me(@Parameter(hidden = true) AccountAuthenticationToken authentication) { return authentication.getAccount(); }
 }

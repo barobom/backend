@@ -1,6 +1,6 @@
 # 공통 로그인과 회원별 접근
 
-환자·병원·플랫폼 관리자는 모두 `POST /api/v1/auth/login`에 이메일과 비밀번호를 보내 로그인한다. 공개 회원가입은 여전히 PATIENT만 생성한다. 병원 가입 신청과 관리자 승인 API는 후속 작업이다.
+환자·병원·플랫폼 관리자는 모두 `POST /api/v1/auth/login`에 이메일과 비밀번호를 보내 로그인한다. 환자 가입 API는 PATIENT를 만들고 병원 가입 신청 API는 소속 병원이 없는 HOSPITAL_ADMIN을 만든다. 관리자 승인 API는 후속 작업이다.
 
 ## 환자 회원가입
 
@@ -18,6 +18,8 @@
 동의 시각은 클라이언트 입력을 사용하지 않고 서버에서 두 동의에 같은 시각으로 기록한다. 동의 버전·시각과 비밀번호 해시는 가입 응답에 포함하지 않는다. 기존 계정의 빈 연락처·동의 정보를 임의로 채우거나, 로그인할 때 새 동의를 기록하지 않는다. DB 마이그레이션은 추가하지 않고 앞 단계의 계정 컬럼을 사용한다.
 
 ## 프론트에서 사용하는 응답
+
+병원 가입은 [병원 가입 신청 안내](hospital-registration.md)를 따른다. `/api/v1/hospital-applications`에서 담당자 계정·신청서·월~일 일정을 한 번에 저장하고, 승인 대기·반려 병원도 `/api/v1/hospital-applications/me`로 본인 신청을 조회할 수 있다. 이 경로는 승인된 병원 관리 경로인 `/api/v1/hospital/**`와 다르며, 로그인 여부와 현재 병원 역할을 확인한다.
 
 로그인은 기존 `accessToken`, `tokenType`, `expiresIn`에 `role`, `approvalStatus`, `hospitalId`를 추가해 반환한다. `GET /api/v1/auth/me`는 id, email, name, phoneNumber와 같은 권한·승인 정보를 반환한다. 전화번호가 아직 없는 기존 계정은 phoneNumber가 null이며 신규 환자 가입에는 전화번호가 필수다.
 
@@ -40,9 +42,12 @@
 
 토큰에 적힌 role이나 hospital_id만으로 접근 권한을 주지 않는다. 계정 삭제, 역할 변경, 승인·반려·소속 변경은 **다음 요청에서** 다시 확인한다. 승인 대기 때 받은 토큰도 유효기간 안이라면 승인 후 다시 발급받을 필요 없이 내 정보를 조회해 현재 상태를 확인할 수 있다. 검사가 끝난 뒤 진행 중인 요청까지 취소하는 기능은 아니다.
 
+계정·권한을 조회하는 DB 연결이나 트랜잭션이 실패하면 503 AUTHENTICATION_UNAVAILABLE을 반환한다. 계정이 없는 401과 구분하며 프론트는 토큰을 삭제하지 않고 재시도를 안내한다. DB가 복구되고 토큰이 아직 유효하면 같은 토큰으로 요청할 수 있다. DB의 현재 권한을 확인하지 못한 동안 업무 접근을 허용하지는 않는다.
+
 | API 경로 | 허용 기준 |
 |---|---|
 | /api/v1/auth/me | 현재 DB 계정이 있는 로그인 회원. 미승인·반려 병원도 가능 |
+| /api/v1/hospital-applications/me | 현재 역할이 HOSPITAL_ADMIN인 본인 계정. 미승인·반려 병원도 가능 |
 | /api/v1/patient/** | 현재 역할이 PATIENT |
 | /api/v1/admin/** | 현재 역할이 SYSTEM_ADMIN |
 | /api/v1/hospital/** | 현재 역할이 HOSPITAL_ADMIN이고 승인·소속 확인 완료 |
@@ -55,6 +60,8 @@
 - 401 INVALID_CREDENTIALS: 이메일 또는 비밀번호 불일치
 - 403 HOSPITAL_APPROVAL_REQUIRED: 병원 계정의 승인·소속이 확인되지 않은 병원 관리 요청
 - 403 ACCESS_DENIED: 다른 회원 권한의 경로 또는 다른 병원에 대한 요청
+- 404 APPLICATION_NOT_FOUND: 로그인한 병원 계정의 신청서가 없음
+- 503 AUTHENTICATION_UNAVAILABLE: 인증 중 현재 계정·권한 DB를 조회할 수 없음. 토큰 유지 후 재시도
 
 오류는 기존 `{code, message, requestId}` 형식을 유지한다. 비밀번호는 UTF-8 8~72바이트, BCrypt 비용 12로 저장한다. 이메일은 앞뒤 공백 제거·소문자 변환 후 DB에서 중복을 차단한다.
 

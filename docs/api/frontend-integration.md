@@ -10,10 +10,13 @@ Swagger UI는 `/swagger-ui/index.html`, 실행 가능한 API의 OpenAPI JSON은 
 | GET /api/v1/auth/signup-policy | 인증 없음 | 200, termsVersion·privacyVersion | 500 |
 | POST /api/v1/auth/signup | email·password·name·phoneNumber·agreements JSON | 201, 계정 정보·phoneNumber·role·hospitalId·approvalStatus | 400 INVALID_REQUEST / AGREEMENT_VERSION_MISMATCH, 409 EMAIL_EXISTS |
 | POST /api/v1/auth/login | email·password JSON | 200, accessToken·tokenType·expiresIn·role·approvalStatus·hospitalId | 400 INVALID_REQUEST, 401 INVALID_CREDENTIALS |
-| GET /api/v1/auth/me | Authorization: Bearer 헤더 | 200, 현재 계정·권한·승인 정보 | 401 UNAUTHORIZED |
+| GET /api/v1/auth/me | Authorization: Bearer 헤더 | 200, 현재 계정·권한·승인 정보 | 401 UNAUTHORIZED, 503 AUTHENTICATION_UNAVAILABLE |
+| GET /api/v1/hospital-applications/policy | 인증 없음 | 200, 공통 두 동의·병원 정보 동의 버전 | 500 |
+| POST /api/v1/hospital-applications | account·hospital·hospitalInfoAgreement·operatingHours JSON | 201, 신청 정보·status=PENDING | 400 입력·버전 오류, 409 이메일·기등록 병원 충돌 |
+| GET /api/v1/hospital-applications/me | Authorization: Bearer 헤더 | 200, 본인 신청·현재 상태·반려 사유 | 401 UNAUTHORIZED, 403 ACCESS_DENIED, 404 APPLICATION_NOT_FOUND, 503 AUTHENTICATION_UNAVAILABLE |
 | GET /actuator/health/readiness | 인증 없음 | 200, status=UP | DB 장애 시 503 |
 
-공개 가입 결과는 항상 PATIENT이며 hospitalId=null이다. role/hospitalId 입력으로 병원 권한을 얻을 수 없다. 병원 계정 승인 기능은 미구현이다. 이메일은 앞뒤 공백 제거와 소문자 정규화를 하고 비밀번호는 UTF-8 기준 8~72바이트다. BCrypt cost 12를 사용한다.
+환자 가입은 PATIENT를, 별도 병원 가입 신청은 HOSPITAL_ADMIN 계정을 만든다. 병원은 PENDING, hospitalId=null로 시작하므로 병원 관리 권한은 없다. role/hospitalId/status 입력으로 권한·승인 상태를 바꿀 수 없다. 관리자 승인 API는 미구현이다. 이메일은 앞뒤 공백 제거와 소문자 정규화를 하고 비밀번호는 UTF-8 기준 8~72바이트다. BCrypt cost 12를 사용한다.
 
 ## 환자 가입 요청과 응답
 
@@ -55,6 +58,14 @@ Swagger UI는 `/swagger-ui/index.html`, 실행 가능한 API의 OpenAPI JSON은 
 가입 완료 후에는 별도로 로그인한다. 로그인 응답은 토큰 정보와 `role`, `approvalStatus`, `hospitalId`를 포함한다. 회원별 화면 이동과 접근 기준은 [공통 로그인 설명](../design/authentication.md)을 따른다. 비밀번호·토큰을 콘솔이나 분석 도구에 기록하지 않는다. access token은 900초 후 만료되며 refresh token·개별 토큰 폐기 API는 없다. 만료되면 다시 로그인한다.
 
 기존 회원의 전화번호·동의 정보가 비어 있어도 로그인은 가능하다. 이름·이메일·비밀번호만 보내던 기존 가입 요청은 이제 400이므로 프론트는 전화번호와 `agreements`를 반드시 추가해야 한다.
+
+## 병원 가입 신청
+
+피그마의 담당자·병원 정보 화면과 운영 일정 화면을 클라이언트에서 이어서 입력받고, 마지막 신청 버튼에서 한 번에 제출한다. 중간 화면에서는 서버 계정이나 임시 비밀번호 기록을 만들지 않는다. 요청 전체 예시와 입력 규칙은 [병원 가입 신청 안내](../design/hospital-registration.md)를 따른다.
+
+`/api/v1/hospital-applications/policy`의 세 버전과 실제 안내를 확인하고 공통 두 동의·병원 정보 동의를 제출한다. 공통 동의를 체크박스 하나로 표시한다면 이용약관·개인정보 안내를 모두 표시한 뒤 두 값을 함께 전달한다. 비밀번호 확인은 프론트에서 비교하며 요청에 별도 필드로 보내지 않는다.
+
+신청 성공 후 공통 로그인으로 받은 `role=HOSPITAL_ADMIN`, `approvalStatus=PENDING`을 보고 승인 대기 화면으로 이동한다. 승인 대기·반려 상태에도 `/api/v1/hospital-applications/me`는 가능하지만 `/api/v1/hospital/**`는 403이다. 본인 조회에 신청 ID나 계정 ID를 보내지 않는다. 반려 후 수정·재신청, 승인 결과 메일 발송은 이번 범위가 아니다.
 
 ## React에서 호출하는 예시
 
@@ -99,10 +110,13 @@ async function login(baseUrl: string, credentials: { email: string; password: st
 | 403 | ACCESS_DENIED | 역할·소속 병원 접근 거부 |
 | 403 | HOSPITAL_APPROVAL_REQUIRED | 병원 승인·소속 정보 확인 안내 |
 | 404 | NOT_FOUND | 경로 확인 |
+| 404 | APPLICATION_NOT_FOUND | 병원 계정의 가입 신청 확인 안내 |
 | 405 | METHOD_NOT_ALLOWED | HTTP 메서드 확인 |
 | 409 | EMAIL_EXISTS | 중복 이메일 안내 |
+| 409 | HOSPITAL_ALREADY_REGISTERED | 이미 승인된 병원인지 확인 안내 |
 | 415 | UNSUPPORTED_MEDIA_TYPE | Content-Type: application/json 확인 |
 | 500 | INTERNAL_ERROR | requestId를 전달하여 서버 로그 확인 |
+| 503 | AUTHENTICATION_UNAVAILABLE | 서버의 계정 상태 조회 장애. 토큰을 삭제하지 않고 잠시 후 재시도 안내 |
 
 CORS는 localhost:3000·localhost:5173을 명시적으로 허용한다. credentials/cookie 인증은 사용하지 않는다. 운영 프론트 주소가 정해지면 배포 설정의 CORS_ALLOWED_ORIGINS에 정확한 scheme·host·port를 추가한다. `*` 허용으로 대체하지 않는다. CORS는 브라우저 출처 정책이며 인증·권한 검사를 대신하지 않는다.
 
@@ -116,4 +130,4 @@ CORS는 localhost:3000·localhost:5173을 명시적으로 허용한다. credenti
 - 점심·휴무 시간의 신규 예약은 차단한다. 진료 일정 변경 시 기존 예약과 충돌하면 409로 거부하고 자동 취소하지 않는 정책을 제안한다.
 - 예약 생성·변경·취소는 Idempotency-Key와 버전 충돌 처리, 트랜잭션 내 정원 재검사를 구현해야 한다. 아직 저장 구조나 업무 서비스는 없다.
 
-위 정책은 프론트·팀 협의 전 초안이다. 회원가입/인증 기반 외 업무 기능은 이 단계에서 구현하지 않는다.
+위 예약 정책은 프론트·팀 협의 전 초안이다. 현재 구현 범위는 회원가입·병원 가입 신청·인증이며 관리자 승인과 예약 업무 기능은 포함하지 않는다.

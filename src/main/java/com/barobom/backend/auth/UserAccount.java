@@ -36,18 +36,28 @@ public class UserAccount {
             String termsVersion, String privacyVersion, Instant agreedAt) {
         // 1. 가입 요청으로 병원·관리자 권한을 얻지 못하도록 환자로 고정한다.
         UserAccount account = create(email, passwordHash, name, Role.PATIENT);
-        // 2. 신규 환자의 연락처와 동의 정보를 채운다. 기존 DB의 빈 값은 변경하지 않는다.
-        account.phoneNumber = Objects.requireNonNull(phoneNumber);
-        account.termsVersion = Objects.requireNonNull(termsVersion);
-        account.privacyVersion = Objects.requireNonNull(privacyVersion);
-        // 3. 같은 가입 요청의 두 필수 동의는 서버의 같은 시각으로 기록한다.
-        account.termsAgreedAt = Objects.requireNonNull(agreedAt);
-        account.privacyAgreedAt = agreedAt;
+        // 2. 신규 환자의 연락처와 동의 정보를 채운다.
+        account.recordSignupDetails(phoneNumber, termsVersion, privacyVersion, agreedAt);
         return account;
     }
-    /** 병원 승인 전 계정을 생성하며 소속 병원은 아직 연결하지 않는다. */
-    public static UserAccount hospitalApplicant(String email, String passwordHash, String name) {
-        return create(email, passwordHash, name, Role.HOSPITAL_ADMIN);
+    /** 담당자 연락처·동의 정보를 가진 승인 대기 병원 계정을 생성한다. */
+    public static UserAccount hospitalApplicant(String email, String passwordHash, String name, String phoneNumber,
+            String termsVersion, String privacyVersion, Instant agreedAt) {
+        // 1. 병원 역할만 부여하며 소속 병원은 승인할 때 연결한다.
+        UserAccount account = create(email, passwordHash, name, Role.HOSPITAL_ADMIN);
+        // 2. 담당자의 연락처와 실제 가입 동의를 기록한다.
+        account.recordSignupDetails(phoneNumber, termsVersion, privacyVersion, agreedAt);
+        return account;
+    }
+    /** 신규 가입에서 받은 연락처와 같은 서버 시각의 두 필수 동의를 기록한다. */
+    private void recordSignupDetails(String phoneNumber, String termsVersion, String privacyVersion, Instant agreedAt) {
+        // 1. 실제로 제출받은 연락처·동의 버전을 저장한다. 기존 계정의 빈 값은 보완하지 않는다.
+        this.phoneNumber = Objects.requireNonNull(phoneNumber);
+        this.termsVersion = Objects.requireNonNull(termsVersion);
+        this.privacyVersion = Objects.requireNonNull(privacyVersion);
+        // 2. 두 필수 동의는 서버에서 확인한 같은 시각을 사용한다.
+        this.termsAgreedAt = Objects.requireNonNull(agreedAt);
+        this.privacyAgreedAt = agreedAt;
     }
     /** 공통 계정 정보와 서버가 결정한 역할로 새 계정을 만든다. */
     private static UserAccount create(String email, String passwordHash, String name, Role role) {

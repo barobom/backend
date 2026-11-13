@@ -57,9 +57,11 @@ class PatientManagementIntegrationTest {
 
     /** 검색·마스킹 검증용 이름과 이메일을 지정해 가상 계정을 만든다. */
     private Account account(Role role, String name, String email) {
-        var value = accounts.saveAndFlush(UserAccount.patient(email, passwords.encode(PASSWORD), name, "01000000000", "v1", "v1", Instant.now()));
+        // 실제 가입 서비스와 동일하게 이메일 소문자 규칙을 지켜 가상 데이터를 준비한다.
+        String normalizedEmail = email.strip().toLowerCase(Locale.ROOT);
+        var value = accounts.saveAndFlush(UserAccount.patient(normalizedEmail, passwords.encode(PASSWORD), name, "01000000000", "v1", "v1", Instant.now()));
         if (role != Role.PATIENT) jdbc.update("update barobom.user_accounts set role=? where id=?", role.name(), value.getId().toString());
-        return new Account(value.getId(), email);
+        return new Account(value.getId(), normalizedEmail);
     }
 
     /** 실제 환자 가입 API로 신규 환자를 만들며 상태 입력으로 권한을 바꿀 수 없는지 확인한다. */

@@ -34,8 +34,9 @@ public class AccountJwtAuthenticationConverter implements Converter<Jwt, Abstrac
             throw new AccountLookupUnavailableException();
         }
 
-        // 2. 미승인·반려·소속 불일치 병원은 로그인만 유지하고 병원 관리 권한은 주지 않는다.
-        List<GrantedAuthority> authorities = account.role() != Role.HOSPITAL_ADMIN || account.canAccessHospital()
+        // 2. 정지 환자와 미승인·반려·정지 병원은 상태 조회만 가능하도록 업무 권한을 주지 않는다.
+        List<GrantedAuthority> authorities = account.accountStatus() == AccountStatus.ACTIVE
+                && (account.role() != Role.HOSPITAL_ADMIN || account.canAccessHospital())
                 ? List.of(new SimpleGrantedAuthority("ROLE_" + account.role().name())) : List.of();
 
         // 3. 같은 계정 정보로 이후 접근 검사와 내 정보 응답을 처리한다.

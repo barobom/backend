@@ -74,7 +74,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(a -> a
                     .requestMatchers(HttpMethod.GET, "/api/v1/hospital-applications/policy").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/hospital-applications").permitAll()
-                    .requestMatchers(HttpMethod.GET, "/api/v1/auth/signup-policy", "/api/v1/system/info", "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/contracts/mvp-openapi-draft.json").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/v1/auth/signup-policy", "/api/v1/system/info", "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/docs/swagger-ui-ko.js", "/contracts/mvp-openapi-draft.json").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login").permitAll()
                     // 정지 회원도 본인 상태를 확인할 수 있다. 나머지 비공개 경로는 이용 상태를 검사한다.
                     .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()

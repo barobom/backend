@@ -11,7 +11,7 @@ public class OpenApiConfig {
     /** Swagger의 기본 설명과 토큰 입력 방식을 구성한다. */
     @Bean OpenAPI openApi() {
         return new OpenAPI().info(new Info().title("바로봄 API").version("v1")
-                .description("환자 회원가입·병원 가입 신청·본인 신청 조회와 회원별 공통 로그인·접근 권한을 제공합니다. 관리자 승인·예약 업무 API는 후속 범위입니다."))
+                .description("환자 회원가입·병원 가입 신청·본인 조회·관리자 승인과 공통 로그인·접근 권한을 제공합니다. 병원·환자 이용 정지와 예약 업무 API는 후속 범위입니다."))
                 .components(new Components().addSecuritySchemes("bearerAuth",
                     new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")));
     }

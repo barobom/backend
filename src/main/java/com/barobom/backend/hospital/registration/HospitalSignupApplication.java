@@ -4,6 +4,7 @@ import com.barobom.backend.hospital.HospitalInformation;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.Objects;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -51,6 +52,35 @@ public class HospitalSignupApplication {
         application.hospitalInfoAgreedAt = hospitalInfoAgreedAt;
         // 4. Repository에 저장할 신청서를 반환한다.
         return application;
+    }
+    /** 승인 대기 신청에 실제 병원과 서버의 심사 결과를 기록한다. */
+    public void approve(UUID reviewerId, UUID hospitalId, Instant reviewedAt) {
+        // 1. 한 번 처리한 신청을 다시 심사하지 못하게 한다.
+        requirePending();
+        // 2. 승인 병원과 서버에서 확인한 검토자·시각을 함께 기록한다.
+        this.status = HospitalApplicationStatus.APPROVED;
+        this.reviewedBy = Objects.requireNonNull(reviewerId);
+        this.reviewedAt = Objects.requireNonNull(reviewedAt);
+        this.approvedHospitalId = Objects.requireNonNull(hospitalId);
+        this.rejectionReason = null;
+    }
+    /** 승인 대기 신청을 반려하고 사유·검토자·시각을 기록한다. */
+    public void reject(UUID reviewerId, String reason, Instant reviewedAt) {
+        // 1. 미처리 신청과 비어 있지 않은 반려 사유인지 확인한다.
+        requirePending();
+        if (reason == null || reason.isBlank() || reason.length() > 500) {
+            throw new IllegalArgumentException("반려 사유는 1~500자여야 합니다.");
+        }
+        // 2. 실제 병원 연결 없이 심사 결과만 저장한다.
+        this.status = HospitalApplicationStatus.REJECTED;
+        this.reviewedBy = Objects.requireNonNull(reviewerId);
+        this.reviewedAt = Objects.requireNonNull(reviewedAt);
+        this.rejectionReason = reason;
+        this.approvedHospitalId = null;
+    }
+    /** 승인·반려 후에는 결과를 덮어쓰지 않는다. */
+    private void requirePending() {
+        if (status != HospitalApplicationStatus.PENDING) throw new IllegalStateException("이미 심사한 신청입니다.");
     }
     /** 가입 신청 ID를 반환한다. */
     public UUID getId() { return id; }

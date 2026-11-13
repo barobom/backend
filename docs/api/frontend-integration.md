@@ -14,9 +14,14 @@ Swagger UI는 `/swagger-ui/index.html`, 실행 가능한 API의 OpenAPI JSON은 
 | GET /api/v1/hospital-applications/policy | 인증 없음 | 200, 공통 두 동의·병원 정보 동의 버전 | 500 |
 | POST /api/v1/hospital-applications | account·hospital·hospitalInfoAgreement·operatingHours JSON | 201, 신청 정보·status=PENDING | 400 입력·버전 오류, 409 이메일·기등록 병원 충돌 |
 | GET /api/v1/hospital-applications/me | Authorization: Bearer 헤더 | 200, 본인 신청·현재 상태·반려 사유 | 401 UNAUTHORIZED, 403 ACCESS_DENIED, 404 APPLICATION_NOT_FOUND, 503 AUTHENTICATION_UNAVAILABLE |
+| GET /api/v1/admin/hospital-applications/summary | SYSTEM_ADMIN Bearer | 200, pendingCount·approvedCount·rejectedCount | 401·403·503 |
+| GET /api/v1/admin/hospital-applications | SYSTEM_ADMIN, status·page·size | 200, items와 페이지 정보 | 400 INVALID_REQUEST, 401·403·503 |
+| GET /api/v1/admin/hospital-applications/{id} | SYSTEM_ADMIN, 신청 ID | 200, 신청·병원·일정·담당자 정보 | 400·401·403·404·503 |
+| POST /api/v1/admin/hospital-applications/{id}/approve | SYSTEM_ADMIN, 본문 없음 | 200, 심사 결과·approvedHospitalId | 400·401·403·404·409·503 |
+| POST /api/v1/admin/hospital-applications/{id}/reject | SYSTEM_ADMIN, rejectionReason | 200, 반려 결과·사유 | 400·401·403·404·409·503 |
 | GET /actuator/health/readiness | 인증 없음 | 200, status=UP | DB 장애 시 503 |
 
-환자 가입은 PATIENT를, 별도 병원 가입 신청은 HOSPITAL_ADMIN 계정을 만든다. 병원은 PENDING, hospitalId=null로 시작하므로 병원 관리 권한은 없다. role/hospitalId/status 입력으로 권한·승인 상태를 바꿀 수 없다. 관리자 승인 API는 미구현이다. 이메일은 앞뒤 공백 제거와 소문자 정규화를 하고 비밀번호는 UTF-8 기준 8~72바이트다. BCrypt cost 12를 사용한다.
+환자 가입은 PATIENT를, 별도 병원 가입 신청은 HOSPITAL_ADMIN 계정을 만든다. 병원은 PENDING, hospitalId=null로 시작하므로 병원 관리 권한은 없다. role/hospitalId/status 입력으로 권한·승인 상태를 바꿀 수 없으며 SYSTEM_ADMIN의 심사 API로만 승인한다. 이메일은 앞뒤 공백 제거와 소문자 정규화를 하고 비밀번호는 UTF-8 기준 8~72바이트다. BCrypt cost 12를 사용한다.
 
 ## 환자 가입 요청과 응답
 
@@ -67,6 +72,12 @@ Swagger UI는 `/swagger-ui/index.html`, 실행 가능한 API의 OpenAPI JSON은 
 
 신청 성공 후 공통 로그인으로 받은 `role=HOSPITAL_ADMIN`, `approvalStatus=PENDING`을 보고 승인 대기 화면으로 이동한다. 승인 대기·반려 상태에도 `/api/v1/hospital-applications/me`는 가능하지만 `/api/v1/hospital/**`는 403이다. 본인 조회에 신청 ID나 계정 ID를 보내지 않는다. 반려 후 수정·재신청, 승인 결과 메일 발송은 이번 범위가 아니다.
 
+## 관리자 가입 승인 화면
+
+공통 로그인 결과가 SYSTEM_ADMIN인 경우만 관리자 화면으로 이동한다. 상단 탭과 사이드바 배지는 summary의 상태별 전체 건수로 표시한다. 목록에서 신청을 선택하면 상세를 조회하고, 승인·반려 성공 후 summary·목록·상세를 다시 읽는다. 이미 처리됐다는 409도 현재 결과를 다시 조회해 안내하며 같은 심사를 자동으로 반복하지 않는다.
+
+담당자 이메일은 상세에서만 제공하고 휴대전화는 maskedPhoneNumber를 그대로 표시한다. 관리자 요청·응답 전체를 콘솔이나 분석 도구에 기록하지 않는다. 자세한 필드와 요청 예시는 [관리자 병원 승인 안내](../design/hospital-approval.md)를 따른다.
+
 ## React에서 호출하는 예시
 
 아래는 연동 설명용 코드이며 프론트 앱 구현은 아니다. `baseUrl`은 배포한 HTTPS 서버 주소로, `credentials`는 입력 폼 값으로 전달한다. 토큰은 예시 함수의 메모리 변수에만 보관한다.
@@ -114,6 +125,9 @@ async function login(baseUrl: string, credentials: { email: string; password: st
 | 405 | METHOD_NOT_ALLOWED | HTTP 메서드 확인 |
 | 409 | EMAIL_EXISTS | 중복 이메일 안내 |
 | 409 | HOSPITAL_ALREADY_REGISTERED | 이미 승인된 병원인지 확인 안내 |
+| 409 | APPLICATION_ALREADY_REVIEWED | 현재 심사 결과와 목록·건수를 다시 조회 |
+| 409 | APPLICANT_STATE_CONFLICT | 신청자 계정 상태 확인 안내 |
+| 409 | APPLICATION_SCHEDULE_INCOMPLETE | 신청 운영 일정 확인 안내 |
 | 415 | UNSUPPORTED_MEDIA_TYPE | Content-Type: application/json 확인 |
 | 500 | INTERNAL_ERROR | requestId를 전달하여 서버 로그 확인 |
 | 503 | AUTHENTICATION_UNAVAILABLE | 서버의 계정 상태 조회 장애. 토큰을 삭제하지 않고 잠시 후 재시도 안내 |
@@ -130,4 +144,4 @@ CORS는 localhost:3000·localhost:5173을 명시적으로 허용한다. credenti
 - 점심·휴무 시간의 신규 예약은 차단한다. 진료 일정 변경 시 기존 예약과 충돌하면 409로 거부하고 자동 취소하지 않는 정책을 제안한다.
 - 예약 생성·변경·취소는 Idempotency-Key와 버전 충돌 처리, 트랜잭션 내 정원 재검사를 구현해야 한다. 아직 저장 구조나 업무 서비스는 없다.
 
-위 예약 정책은 프론트·팀 협의 전 초안이다. 현재 구현 범위는 회원가입·병원 가입 신청·인증이며 관리자 승인과 예약 업무 기능은 포함하지 않는다.
+위 예약 정책은 프론트·팀 협의 전 초안이다. 현재 구현 범위는 회원가입·병원 가입 신청·관리자 승인·인증이며 실제 예약 업무와 이용 정지는 포함하지 않는다.

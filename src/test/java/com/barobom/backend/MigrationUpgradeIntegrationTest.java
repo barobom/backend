@@ -74,7 +74,14 @@ class MigrationUpgradeIntegrationTest {
             Map<String, Object> before = jdbc.queryForMap("select id,email,password_hash,name,role,hospital_id,created_at"
                     + " from barobom.user_accounts where id=?", id.toString());
 
-            // 4. V3를 적용한 뒤 기존 값·계정 수·신규 컬럼·테이블을 확인한다.
+            // 4. V3까지 운영하던 병원 한 건을 준비하고 V4 추가 후에도 기존 정보를 유지하는지 확인한다.
+            Flyway.configure().dataSource(url, "barobom_upgrade", password).locations("classpath:db/migration")
+                    .defaultSchema("barobom").target("3").load().migrate();
+            UUID hospitalId = UUID.randomUUID();
+            jdbc.update("insert into barobom.hospitals (id,name,department_code,business_registration_number,address,phone_number) values (?,?,?,?,?,?)",
+                    hospitalId.toString(), "기존 가상 병원", "INTERNAL_MEDICINE", "9000000000", "가상 주소", "02-000-0000");
+            var hospitalBefore = jdbc.queryForMap("select id,name,department_code,business_registration_number,address,phone_number,created_at,updated_at"
+                    + " from barobom.hospitals where id=?", hospitalId.toString());
             Flyway.configure().dataSource(url, "barobom_upgrade", password).locations("classpath:db/migration")
                     .defaultSchema("barobom").load().migrate();
 
@@ -84,7 +91,12 @@ class MigrationUpgradeIntegrationTest {
             assertThat(jdbc.queryForMap("select phone_number,terms_version,terms_agreed_at,privacy_version,privacy_agreed_at"
                     + " from barobom.user_accounts where id=?", id.toString()).values()).containsOnlyNulls();
             assertThat(jdbc.queryForObject("select count(*) from barobom.flyway_schema_history where success", Integer.class))
-                    .isEqualTo(3);
+                    .isEqualTo(4);
+            assertThat(jdbc.queryForMap("select id,name,department_code,business_registration_number,address,phone_number,created_at,updated_at"
+                    + " from barobom.hospitals where id=?", hospitalId.toString())).isEqualTo(hospitalBefore);
+            assertThat(jdbc.queryForObject("select status from barobom.hospitals where id=?", String.class, hospitalId.toString())).isEqualTo("ACTIVE");
+            assertThat(jdbc.queryForMap("select status_changed_by,status_changed_at from barobom.hospitals where id=?", hospitalId.toString())
+                    .values()).containsOnlyNulls();
             assertThat(jdbc.queryForObject("select count(*) from information_schema.tables where table_schema='barobom'"
                     + " and table_name in ('hospitals','hospital_signup_applications','hospital_application_hours','hospital_operating_hours')",
                     Integer.class)).isEqualTo(4);

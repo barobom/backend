@@ -5,6 +5,10 @@ spring:
     default: local
   config:
     import: optional:file:.env[.properties]
+  jackson:
+    deserialization:
+      # 상태 enum은 문서에 적힌 문자열만 받으며 숫자 순서로 변환하지 않는다.
+      fail-on-numbers-for-enums: true
   datasource:
     url: ${DATABASE_URL:jdbc:mysql://localhost:53306/barobom?connectionTimeZone=UTC}
     username: ${DATABASE_USERNAME:barobom}

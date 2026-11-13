@@ -2,6 +2,7 @@ package com.barobom.backend.security;
 
 import com.barobom.backend.common.*;
 import com.barobom.backend.auth.Role;
+import com.barobom.backend.hospital.HospitalStatus;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import jakarta.servlet.http.*;
@@ -67,7 +68,7 @@ public class SecurityConfig {
         // 1. 쿠키 세션 없이 Bearer 토큰으로 인증하고 허용한 프론트 출처만 연결한다.
         http.csrf(csrf -> csrf.disable()).cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                // 2. 병원 권한은 DB의 승인·소속 검사를 통과한 계정에만 부여된다.
+                // 2. 병원 권한은 DB의 승인·소속·이용 상태 검사를 통과한 계정에만 부여된다.
                 .authorizeHttpRequests(a -> a
                     .requestMatchers(HttpMethod.GET, "/api/v1/hospital-applications/policy").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/hospital-applications").permitAll()
@@ -108,14 +109,21 @@ public class SecurityConfig {
         }
         writeError(json, req, res, 401, "UNAUTHORIZED", "인증 정보를 확인해 주세요.");
     }
-    /** 승인되지 않은 병원 접근은 승인 안내 코드로, 다른 권한 부족은 일반 코드로 응답한다. */
+    /** 승인·소속 미확인과 이용 정지를 구분하고 다른 권한 부족은 일반 오류로 응답한다. */
     private static void writeAccessDenied(ObjectMapper json, HttpServletRequest req, HttpServletResponse res) throws IOException {
+        // 1. 병원 관리 경로에서 현재 병원 계정이 차단됐는지 확인한다.
         var authentication = SecurityContextHolder.getContext().getAuthentication();
-        boolean hospitalBlocked = req.getRequestURI().startsWith("/api/v1/hospital/")
+        if (req.getRequestURI().startsWith("/api/v1/hospital/")
                 && authentication instanceof AccountAuthenticationToken token
-                && token.getAccount().role() == Role.HOSPITAL_ADMIN && !token.getAccount().canAccessHospital();
-        writeError(json, req, res, 403, hospitalBlocked ? "HOSPITAL_APPROVAL_REQUIRED" : "ACCESS_DENIED",
-                hospitalBlocked ? "병원 승인과 소속 정보를 확인해 주세요." : "접근 권한이 없습니다.");
+                && token.getAccount().role() == Role.HOSPITAL_ADMIN && !token.getAccount().canAccessHospital()) {
+            // 2. 정지 병원은 승인 대기와 다른 안내를 보내고 재로그인으로 우회할 수 없게 한다.
+            boolean suspended = token.getAccount().hospitalStatus() == HospitalStatus.SUSPENDED;
+            writeError(json, req, res, 403, suspended ? "HOSPITAL_SUSPENDED" : "HOSPITAL_APPROVAL_REQUIRED",
+                    suspended ? "이용 정지된 병원입니다. 관리자에게 문의해 주세요." : "병원 승인과 소속 정보를 확인해 주세요.");
+            return;
+        }
+        // 3. 다른 역할의 경로나 다른 병원 소속에 대한 접근은 일반 권한 부족으로 안내한다.
+        writeError(json, req, res, 403, "ACCESS_DENIED", "접근 권한이 없습니다.");
     }
     /** 민감한 정보 없이 공통 오류 응답과 추적용 요청 ID를 전달한다. */
     private static void writeError(ObjectMapper json, HttpServletRequest req, HttpServletResponse res,

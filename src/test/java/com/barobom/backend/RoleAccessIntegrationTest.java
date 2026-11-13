@@ -286,6 +286,7 @@ class RoleAccessIntegrationTest {
                 .andExpect(jsonPath("$.components.schemas.Token.properties.role").exists())
                 .andExpect(jsonPath("$.components.schemas.Token.properties.approvalStatus").exists())
                 .andExpect(jsonPath("$.components.schemas.Token.properties.hospitalId").exists())
+                .andExpect(jsonPath("$.components.schemas.Token.properties.hospitalStatus").exists())
                 // OpenAPI 3.1은 nullable 대신 허용 타입 목록에 null을 표시한다.
                 .andExpect(jsonPath("$.components.schemas.Account.properties.phoneNumber.type", containsInAnyOrder("string", "null")))
                 .andExpect(jsonPath("$.paths['/api/v1/auth/me'].get.parameters").doesNotExist());

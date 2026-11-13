@@ -14,6 +14,9 @@ import org.hibernate.type.SqlTypes;
 public class Hospital {
     @Id @JdbcTypeCode(SqlTypes.CHAR) @Column(length = 36) private UUID id;
     @Embedded private HospitalInformation information;
+    @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20) private HospitalStatus status;
+    @JdbcTypeCode(SqlTypes.CHAR) @Column(name = "status_changed_by", length = 36) private UUID statusChangedBy;
+    @Column(name = "status_changed_at") private Instant statusChangedAt;
     @CreationTimestamp @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
     @UpdateTimestamp @Column(name = "updated_at", nullable = false) private Instant updatedAt;
 
@@ -26,8 +29,22 @@ public class Hospital {
         hospital.id = UUID.randomUUID();
         // 2. 승인된 병원 정보를 연결한다. 저장과 승인 처리는 서비스에서 담당한다.
         hospital.information = information;
+        hospital.status = HospitalStatus.ACTIVE;
         return hospital;
     }
+    /** 정지·해제 상태와 마지막 처리자·시각을 함께 바꾸며 같은 상태의 재요청은 유지한다. */
+    public void changeStatus(HospitalStatus next, UUID administratorId, Instant changedAt) {
+        if (status == next) return;
+        status = java.util.Objects.requireNonNull(next);
+        statusChangedBy = java.util.Objects.requireNonNull(administratorId);
+        statusChangedAt = java.util.Objects.requireNonNull(changedAt);
+    }
+    /** 병원의 현재 이용 상태를 반환한다. */
+    public HospitalStatus getStatus() { return status; }
+    /** 마지막 정지·해제를 처리한 관리자 ID를 반환한다. */
+    public UUID getStatusChangedBy() { return statusChangedBy; }
+    /** 마지막 정지·해제 시각을 반환하며 처리 이력이 없으면 null이다. */
+    public Instant getStatusChangedAt() { return statusChangedAt; }
     /** 병원 ID를 반환한다. */
     public UUID getId() { return id; }
     /** 병원 기본 정보와 주소를 반환한다. */

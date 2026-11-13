@@ -284,6 +284,7 @@ class RoleAccessIntegrationTest {
     @Test void swaggerDescribesCommonLoginFields() throws Exception {
         mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.components.schemas.Token.properties.role").exists())
+                .andExpect(jsonPath("$.components.schemas.Token.properties.accountStatus").exists())
                 .andExpect(jsonPath("$.components.schemas.Token.properties.approvalStatus").exists())
                 .andExpect(jsonPath("$.components.schemas.Token.properties.hospitalId").exists())
                 .andExpect(jsonPath("$.components.schemas.Token.properties.hospitalStatus").exists())

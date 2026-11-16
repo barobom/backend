@@ -3,11 +3,16 @@ package com.barobom.backend.hospital.schedule;
 import com.barobom.backend.common.ApiException;
 import com.barobom.backend.common.TimeConfig;
 import com.barobom.backend.hospital.*;
+import com.barobom.backend.reservation.Reservation;
+import com.barobom.backend.reservation.ReservationRepository;
+import com.barobom.backend.reservation.ReservationStatus;
+import com.barobom.backend.reservation.SlotCalculator;
 import com.barobom.backend.security.AccountAuthenticationToken;
 import com.barobom.backend.security.HospitalAccess;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.UUID;
@@ -25,13 +30,15 @@ public class HospitalScheduleService {
     private final HospitalRepository hospitals;
     private final HospitalOperatingHoursRepository operatingHours;
     private final HospitalClosureRepository closures;
+    private final ReservationRepository reservations;
     private final Clock clock;
 
-    /** 소속 확인·병원 잠금·일정·휴무 저장소와 기준 시계를 연결한다. */
+    /** 소속 확인·병원 잠금·일정·휴무·예약 저장소와 기준 시계를 연결한다. */
     public HospitalScheduleService(HospitalAccess access, HospitalRepository hospitals,
-            HospitalOperatingHoursRepository operatingHours, HospitalClosureRepository closures, Clock clock) {
+            HospitalOperatingHoursRepository operatingHours, HospitalClosureRepository closures,
+            ReservationRepository reservations, Clock clock) {
         this.access = access; this.hospitals = hospitals; this.operatingHours = operatingHours;
-        this.closures = closures; this.clock = clock;
+        this.closures = closures; this.reservations = reservations; this.clock = clock;
     }
 
     /** 소속 병원의 월~일 운영 일정을 조회한다. */
@@ -49,7 +56,12 @@ public class HospitalScheduleService {
         var next = WeeklyHoursValidator.validate(input.weekly());
         // 2. 같은 병원의 일정 변경·휴무 지정·예약 쓰기가 겹치지 않도록 병원 행을 잠근다.
         lockHospital(hospitalId);
-        // 3. 예약 저장 구조가 생기면 바뀐 일정 밖으로 밀려나는 확정 예약을 여기서 찾아 409로 거부한다.
+        // 3. 아직 시작하지 않은 확정 예약이 바뀐 일정의 진료 시간·점심과 맞지 않으면 409로 거부한다. 예약은 건드리지 않는다.
+        var now = ZonedDateTime.now(clock.withZone(TimeConfig.SEOUL));
+        boolean conflict = reservations.findByHospitalIdAndStatusAndReservationDateGreaterThanEqual(hospitalId, ReservationStatus.CONFIRMED, now.toLocalDate())
+                .stream().filter(reservation -> upcoming(reservation, now))
+                .anyMatch(reservation -> !SlotCalculator.fitsHours(next.get(reservation.getReservationDate().getDayOfWeek().getValue()), reservation.getStartTime()));
+        if (conflict) throw reservationConflict("바뀐 운영 일정과 맞지 않는 확정 예약이 있습니다. 예약을 먼저 조정해 주세요.");
         // 4. 기존 행은 값만 바꾸고, 누락된 요일이 있으면 새로 만든다.
         var current = operatingHours.findByIdOwnerIdOrderByIdDayOfWeekAsc(hospitalId);
         var saved = new ArrayList<HospitalOperatingHours>();
@@ -85,7 +97,12 @@ public class HospitalScheduleService {
         // 2. 병원 행을 잠가 같은 날짜의 동시 추가와 예약 쓰기를 순서대로 처리한다.
         lockHospital(hospitalId);
         if (closures.existsByHospitalIdAndClosureDate(hospitalId, input.date())) throw closureExists();
-        // 3. 예약 저장 구조가 생기면 그날의 확정 예약을 여기서 찾아 409로 거부한다.
+        // 3. 그날 아직 시작하지 않은 확정 예약이 있으면 409로 거부한다. 예약은 자동 취소하지 않는다.
+        var now = ZonedDateTime.now(clock.withZone(TimeConfig.SEOUL));
+        if (reservations.findByHospitalIdAndStatusAndReservationDate(hospitalId, ReservationStatus.CONFIRMED, input.date())
+                .stream().anyMatch(reservation -> upcoming(reservation, now))) {
+            throw reservationConflict("그날 확정 예약이 있어 임시 휴무로 지정할 수 없습니다.");
+        }
         // 4. 작성자·시각은 서버가 정한다. UNIQUE 위반은 잠금 밖 경쟁에 대비한 마지막 방어선이다.
         var closure = HospitalClosure.of(hospitalId, input.date(), input.reason(), authentication.getAccount().id(),
                 Instant.now(clock).truncatedTo(ChronoUnit.MICROS));
@@ -119,6 +136,16 @@ public class HospitalScheduleService {
     private void lockHospital(UUID hospitalId) {
         hospitals.findForUpdate(hospitalId).orElseThrow(() ->
                 new ApiException(HttpStatus.NOT_FOUND, "HOSPITAL_NOT_FOUND", "병원을 찾을 수 없습니다."));
+    }
+
+    /** 예약 시작 시각이 아직 오지 않았는지 확인한다. 지난 확정 예약은 일정 변경과 충돌로 보지 않는다. */
+    private boolean upcoming(Reservation reservation, ZonedDateTime now) {
+        return reservation.getReservationDate().atTime(reservation.getStartTime()).isAfter(now.toLocalDateTime());
+    }
+
+    /** 기존 확정 예약과 충돌할 때 사용할 오류다. */
+    private ApiException reservationConflict(String message) {
+        return new ApiException(HttpStatus.CONFLICT, "RESERVATION_CONFLICT", message);
     }
 
     /** 같은 날짜의 휴무가 이미 있을 때 사용할 오류다. */

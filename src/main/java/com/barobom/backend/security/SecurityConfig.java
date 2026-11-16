@@ -81,6 +81,8 @@ public class SecurityConfig {
                     .requestMatchers("/api/v1/admin/**").hasRole("SYSTEM_ADMIN")
                     .requestMatchers("/api/v1/hospital/**").hasRole("HOSPITAL_ADMIN")
                     .requestMatchers("/api/v1/patient/**").hasRole("PATIENT")
+                    // 병원 탐색·상세·예약 가능 시간은 환자 화면에서만 사용한다.
+                    .requestMatchers("/api/v1/hospitals/**").hasRole("PATIENT")
                     .anyRequest().access((authentication, context) -> new AuthorizationDecision(
                             authentication.get() instanceof AccountAuthenticationToken token
                                     && token.getAccount().accountStatus() == AccountStatus.ACTIVE)))

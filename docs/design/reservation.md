@@ -1,6 +1,6 @@
 # 예약
 
-환자가 병원의 날짜별 예약 가능 칸을 보고 30분 칸 하나를 예약·일정 변경·취소한다. 예약자는 인증된 PATIENT 계정이며 요청으로 받지 않는다. 병원 쪽 예약 관리(내원·진료 완료, 하루 목록, 월간 달력)는 별도 작업이다.
+환자가 병원의 날짜별 예약 가능 칸을 보고 30분 칸 하나를 예약·일정 변경·취소한다. 예약자는 인증된 PATIENT 계정이며 요청으로 받지 않는다. 병원 담당자는 소속 병원의 하루 목록·월간 달력을 보고 내원·진료 완료·미내원을 처리한다.
 
 ## API
 
@@ -13,7 +13,18 @@
 | PATCH /api/v1/patient/reservations/{id}/schedule | 일정 변경 (`expectedVersion`) | 200 |
 | POST /api/v1/patient/reservations/{id}/cancel | 취소 (`expectedVersion`) | 200 |
 
-`/api/v1/hospitals/**`와 `/api/v1/patient/**`는 ACTIVE 환자만 쓴다. 병원 담당자·플랫폼 관리자는 403이다.
+| GET /api/v1/hospital/reservations?date=&status= | 병원: 하루 예약(시간순)과 summary | 200 |
+| PATCH /api/v1/hospital/reservations/{id}/status | 병원: 내원·진료 완료·미내원 (`expectedVersion`, 완료 시 `memo`) | 200 |
+| GET /api/v1/hospital/calendar?month=YYYY-MM | 병원: 월 전체 날짜별 건수·휴무 | 200 |
+
+`/api/v1/hospitals/**`와 `/api/v1/patient/**`는 ACTIVE 환자만, `/api/v1/hospital/**`는 승인·소속이 확인된 ACTIVE 병원 담당자만 쓴다. 병원 기능의 병원 ID는 인증 정보의 소속 병원이며, 다른 병원의 예약 ID는 404다.
+
+## 병원 화면
+
+- 하루 목록은 시간순이며 취소된 예약도 포함한다. `summary.total`은 취소가 아닌 건수, `rescheduled`는 그중 일정을 변경한 건수, `cancelled`는 그날 취소된 건수다. `status` 필터는 목록만 거르고 summary는 그대로다.
+- 항목: 시작·종료(HH:mm), 30분, 환자 ID·이름, 마스킹 연락처(`010-****-0000`), `isFirstVisit`, 상태, 직전 날짜·시각, 증상, 진료 메모, version. `isFirstVisit`은 이 병원에서 이 예약 전에 `COMPLETED`된 예약이 없으면 true다.
+- 달력은 `GROUP BY reservation_date` 한 번으로 취소 제외 건수와 취소 건수를 구하고, 정기 휴무 요일·임시 휴무 날짜는 `closed=true`다.
+- 병원 쪽 예약 취소는 제공하지 않는다.
 
 ## 칸 계산 (`SlotCalculator`)
 
@@ -32,7 +43,7 @@ DB·시계에 의존하지 않는 순수 클래스이며 단위 테스트를 여
 
 - 환자는 `CONFIRMED`이고 진료 시각 전인 예약만 일정 변경·취소한다. 그 외는 409 `INVALID_STATUS_TRANSITION`이다.
 - 이미 `CANCELLED`인 예약을 다시 취소하면 기존 기록을 유지하고 200을 반환한다. 취소된 예약은 삭제하지 않는다.
-- 병원 쪽 전이(팀 결정): `CONFIRMED → CHECKED_IN → COMPLETED`, `NO_SHOW`는 진료 시각이 지난 `CONFIRMED`에서만. 병원 예약 관리 작업에서 구현한다.
+- 병원 쪽 전이: `CONFIRMED → CHECKED_IN → COMPLETED`, `NO_SHOW`는 진료 시각이 지난 `CONFIRMED`에서만. 진료 완료에는 메모가 필수이고 그 외 전이에는 메모를 받지 않는다. 같은 상태 재요청은 기존 기록 그대로 200, 그 외 전이(확정·취소로 되돌리기 포함)는 409 `INVALID_STATUS_TRANSITION`이다. 상태 변경은 예약 행을 잠그고 `expectedVersion`을 확인한다.
 
 ## 동시성
 
@@ -49,7 +60,7 @@ DB·시계에 의존하지 않는 순수 클래스이며 단위 테스트를 여
 
 - 시각은 `+09:00` 오프셋이 있는 ISO 8601이다(`startsAt`, `endsAt`, `previousStartsAt`).
 - 목록·상세: `reservationId`, `status`, `startsAt`, `endsAt`, `hospitalId`, `hospitalName`, `departmentCode`, `hospitalAddress`, `isToday`, `version`. 상세에만 `symptom`, `previousStartsAt`, `cancelReason`.
-- 진료 메모(`memo`)·예약자 ID·Idempotency-Key는 환자 응답에 넣지 않는다. 다른 환자의 예약은 존재 여부를 알리지 않고 404 `RESERVATION_NOT_FOUND`다.
+- 진료 메모(`memo`)·예약자 ID·Idempotency-Key는 환자 응답에 넣지 않는다. 진료 메모는 소속 병원 담당자 응답에만 있다. 다른 환자의 예약은 존재 여부를 알리지 않고 404 `RESERVATION_NOT_FOUND`다.
 
 ## 저장 (V7 `reservations`)
 

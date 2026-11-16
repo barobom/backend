@@ -59,9 +59,5 @@ public final class PatientManagementDtos {
     }
 
     /** 저장된 국내 휴대전화의 뒷자리만 남기며 미입력·지원 형식 외 값은 숨긴다. */
-    private static String maskPhone(String phone) {
-        if (phone == null) return null;
-        String digits = phone.replace("-", "");
-        return digits.matches("010[0-9]{8}") ? "010-****-" + digits.substring(7) : null;
-    }
+    private static String maskPhone(String phone) { return com.barobom.backend.common.ContactMasking.phone(phone); }
 }

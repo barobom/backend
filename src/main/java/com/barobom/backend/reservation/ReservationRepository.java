@@ -42,6 +42,25 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
     /** 그날의 확정 예약이다. 임시 휴무 충돌 검사에 사용한다. */
     List<Reservation> findByHospitalIdAndStatusAndReservationDate(UUID hospitalId, ReservationStatus status, LocalDate date);
 
+    /** 병원의 하루 예약을 시간순으로 조회한다. 취소된 예약도 포함한다. */
+    List<Reservation> findByHospitalIdAndReservationDateOrderByStartTimeAscCreatedAtAsc(UUID hospitalId, LocalDate date);
+
+    /** 목록 환자들의 이 병원 진료 완료 일정이다. 초진 판정에 사용한다. [환자 ID, 날짜, 시작 시각] */
+    @Query("""
+            select r.patientAccountId, r.reservationDate, r.startTime from Reservation r
+            where r.hospitalId = :hospitalId and r.patientAccountId in :patientIds
+              and r.status = com.barobom.backend.reservation.ReservationStatus.COMPLETED""")
+    List<Object[]> findCompletedVisits(@Param("hospitalId") UUID hospitalId, @Param("patientIds") Collection<UUID> patientIds);
+
+    /** 기간의 날짜별 활성 예약 수와 취소 수다. [날짜, 활성 수, 취소 수] */
+    @Query("""
+            select r.reservationDate,
+                   sum(case when r.status <> com.barobom.backend.reservation.ReservationStatus.CANCELLED then 1 else 0 end),
+                   sum(case when r.status = com.barobom.backend.reservation.ReservationStatus.CANCELLED then 1 else 0 end)
+            from Reservation r where r.hospitalId = :hospitalId and r.reservationDate between :from and :to
+            group by r.reservationDate""")
+    List<Object[]> countByDate(@Param("hospitalId") UUID hospitalId, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
     /** 아직 끝나지 않은 확정·내원 예약을 가까운 순서로 조회한다. */
     @Query("""
             select r from Reservation r

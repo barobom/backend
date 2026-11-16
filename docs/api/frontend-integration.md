@@ -25,6 +25,11 @@ Swagger 버튼·입력 검증 안내는 한글로 표시한다. API 경로·필�
 | PATCH /api/v1/admin/hospitals/{id}/status | SYSTEM_ADMIN, status=ACTIVE 또는 SUSPENDED | 200, 현재 상태·마지막 처리자·시각 | 400·401·403·404·503 |
 | GET /api/v1/admin/patients | SYSTEM_ADMIN, keyword·page·size | 200, 마스킹한 환자 목록·검색 전체 건수 | 400·401·403·503 |
 | PATCH /api/v1/admin/patients/{id}/status | SYSTEM_ADMIN, status=ACTIVE 또는 SUSPENDED | 200, 현재 상태·마지막 처리자·시각 | 400·401·403·404·503 |
+| GET /api/v1/hospital/schedule | 승인된 ACTIVE 병원 담당자 Bearer | 200, timezone·slotMinutes·weekly 7개 | 401·403·503 |
+| PUT /api/v1/hospital/schedule | 병원 담당자, weekly 7개 요일 JSON | 200, 변경 후 일정 | 400 INVALID_REQUEST, 401·403·503 |
+| GET /api/v1/hospital/closures | 병원 담당자, from·to(yyyy-MM-dd) | 200, items(id·date·reason·createdAt) | 400·401·403·503 |
+| POST /api/v1/hospital/closures | 병원 담당자, date·reason JSON | 201, 추가된 임시 휴무 | 400, 409 CLOSURE_ALREADY_EXISTS, 401·403·503 |
+| DELETE /api/v1/hospital/closures/{closureId} | 병원 담당자, 휴무 ID | 204 | 400, 404 CLOSURE_NOT_FOUND, 401·403·503 |
 | GET /actuator/health/readiness | 인증 없음 | 200, status=UP | DB 장애 시 503 |
 
 환자 가입은 PATIENT를, 별도 병원 가입 신청은 HOSPITAL_ADMIN 계정을 만든다. 병원은 PENDING, hospitalId=null로 시작하므로 병원 관리 권한은 없다. role/hospitalId/status 입력으로 권한·승인 상태를 바꿀 수 없으며 SYSTEM_ADMIN의 심사 API로만 승인한다. 이메일은 앞뒤 공백 제거와 소문자 정규화를 하고 비밀번호는 UTF-8 기준 8~72바이트다. BCrypt cost 12를 사용한다.
@@ -146,6 +151,8 @@ async function login(baseUrl: string, credentials: { email: string; password: st
 | 404 | HOSPITAL_NOT_FOUND | 실제 병원 목록 다시 조회 |
 | 404 | NOT_FOUND | 경로 확인 |
 | 404 | APPLICATION_NOT_FOUND | 병원 계정의 가입 신청 확인 안내 |
+| 404 | CLOSURE_NOT_FOUND | 임시 휴무 목록 다시 조회 |
+| 409 | CLOSURE_ALREADY_EXISTS | 같은 날짜의 임시 휴무가 이미 있음을 안내하고 목록 다시 조회 |
 | 405 | METHOD_NOT_ALLOWED | HTTP 메서드 확인 |
 | 409 | EMAIL_EXISTS | 중복 이메일 안내 |
 | 409 | HOSPITAL_ALREADY_REGISTERED | 이미 승인된 병원인지 확인 안내 |
@@ -160,7 +167,11 @@ CORS는 localhost:3000·localhost:5173을 명시적으로 허용한다. credenti
 
 ## 미구현 업무 계약의 협의 사항
 
-`/contracts/mvp-openapi-draft.json`은 지도 병원 탐색, 예약/변경/취소, 병원 월간 예약 집계, 점심·정기 휴무·임시 휴무, 소속 환자 조회의 요청·응답 초안이다. 모든 operation에 PLANNED 표시가 있다. 응답 예시는 설계이며 실제 실행 결과가 아니다.
+`/contracts/mvp-openapi-draft.json`은 지도 병원 탐색, 예약/변경/취소, 병원 월간 예약 집계, 점심·정기 휴무·임시 휴무, 소속 환자 조회의 요청·응답 초안이다. 아직 구현하지 않은 operation은 `x-implementation-status: PLANNED`, 구현을 마친 operation은 `IMPLEMENTED`로 표시한다. IMPLEMENTED operation의 실제 계약은 `/v3/api-docs`가 기준이다. 응답 예시는 설계이며 실제 실행 결과가 아니다.
+
+## 병원 운영 일정·임시 휴무 화면
+
+승인된 ACTIVE 병원 담당자만 사용한다. 화면 진입 시 `GET /api/v1/hospital/schedule`로 월~일 일정을 읽고, 저장 버튼은 7개 요일 전체를 `PUT`으로 보낸다. 일부 요일만 보내면 400이다. 임시 휴무 달력은 보이는 기간을 from·to로 조회하고, 날짜를 선택해 추가·삭제한 뒤 목록을 다시 읽는다. 지난 날짜는 추가할 수 없다. 일정 변경·휴무 추가는 기존 예약을 자동 취소하지 않으며, 예약 기능 도입 후 기존 확정 예약과 충돌하면 409를 반환한다. 자세한 규칙은 [병원 운영 일정·임시 휴무](../design/hospital-schedule.md)를 따른다.
 
 - 날짜·월은 Asia/Seoul 기준, 예약 시각은 시간대가 있는 ISO 8601이다.
 - 예약자는 인증된 현재 계정 ID로 결정하고, 병원 소속은 DB에서 승인·소속을 확인한 값을 사용한다. 토큰의 과거 hospital_id만 신뢰하지 않는다.
@@ -168,4 +179,4 @@ CORS는 localhost:3000·localhost:5173을 명시적으로 허용한다. credenti
 - 점심·휴무 시간의 신규 예약은 차단한다. 진료 일정 변경 시 기존 예약과 충돌하면 409로 거부하고 자동 취소하지 않는 정책을 제안한다.
 - 예약 생성·변경·취소는 Idempotency-Key와 버전 충돌 처리, 트랜잭션 내 정원 재검사를 구현해야 한다. 아직 저장 구조나 업무 서비스는 없다.
 
-위 예약 정책은 프론트·팀 협의 전 초안이다. 현재 구현 범위는 회원가입·병원 가입 신청·관리자 승인·병원·환자 이용 정지 및 해제·관리자 회원 관리·인증이며 실제 예약 업무는 포함하지 않는다.
+위 예약 정책은 프론트·팀 협의 전 초안이다. 현재 구현 범위는 회원가입·병원 가입 신청·관리자 승인·병원·환자 이용 정지 및 해제·관리자 회원 관리·인증·병원 운영 일정과 임시 휴무이며 실제 예약 업무는 포함하지 않는다.

@@ -21,4 +21,9 @@ public interface HospitalRepository extends JpaRepository<Hospital, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select h from Hospital h where h.id = :id")
     Optional<Hospital> findForStatusChange(@Param("id") UUID id);
+
+    /** 운영 일정·임시 휴무·예약처럼 병원 단위로 겹치면 안 되는 쓰기를 순서대로 처리하도록 병원 행을 잠근다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select h from Hospital h where h.id = :id")
+    Optional<Hospital> findForUpdate(@Param("id") UUID id);
 }

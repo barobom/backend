@@ -160,7 +160,7 @@ class AuthIntegrationTest {
         mvc.perform(put("/api/v1/auth/signup").header("Authorization","Bearer "+patientToken()))
                 .andExpect(status().isMethodNotAllowed()).andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
     }
-    /** 미구현 API 문서가 실제 기능 경로로 등록되지 않는지 확인한다. */
+    /** 초안의 PLANNED operation은 실제 경로로 등록되지 않고, IMPLEMENTED operation은 같은 메서드·경로로 등록됐는지 확인한다. */
     @Test void exposesDraftWithoutRegisteringBusinessRoutes() throws Exception {
         MvcResult response=mvc.perform(get("/contracts/mvp-openapi-draft.json")).andExpect(status().isOk()).andReturn();
         JsonNode contract=json.readTree(response.getResponse().getContentAsByteArray());
@@ -168,9 +168,17 @@ class AuthIntegrationTest {
         var paths=contract.path("paths").fields();
         while(paths.hasNext()) {
             var path=paths.next();
-            assertThat(mappings.getHandlerMethods().keySet().stream()
-                    .anyMatch(mapping->mapping.getPatternValues().contains(path.getKey()))).isFalse();
-            for(JsonNode operation:path.getValue()) assertThat(operation.path("x-implementation-status").asText()).isEqualTo("PLANNED");
+            var operations=path.getValue().fields();
+            while(operations.hasNext()) {
+                var operation=operations.next();
+                String state=operation.getValue().path("x-implementation-status").asText();
+                assertThat(state).isIn("PLANNED","IMPLEMENTED");
+                boolean registered=mappings.getHandlerMethods().keySet().stream()
+                        .anyMatch(mapping->mapping.getPatternValues().contains(path.getKey())
+                                && mapping.getMethodsCondition().getMethods().stream()
+                                        .anyMatch(method->method.name().equalsIgnoreCase(operation.getKey())));
+                assertThat(registered).as(operation.getKey()+" "+path.getKey()).isEqualTo(state.equals("IMPLEMENTED"));
+            }
         }
     }
     /** 병원 소속 검사만 확인할 테스트 전용 경로를 구성한다. */

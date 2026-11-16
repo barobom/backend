@@ -25,7 +25,8 @@ public class GlobalExceptionHandler {
         return error(e.status(), e.code(), e.getMessage(), request);
     }
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class,
-            ConstraintViolationException.class, MethodArgumentTypeMismatchException.class})
+            ConstraintViolationException.class, MethodArgumentTypeMismatchException.class,
+            org.springframework.web.bind.MissingServletRequestParameterException.class})
     ResponseEntity<ApiError> invalid(Exception e, HttpServletRequest request) {
         return error(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "입력 형식을 확인해 주세요.", request);
     }

@@ -24,6 +24,8 @@ public class HospitalOperatingHours {
         schedule.hours = hours;
         return schedule;
     }
+    /** 병원 담당자가 변경한 요일 일정으로 교체한다. 이미 잡힌 예약 충돌 검사는 서비스가 먼저 수행한다. */
+    public void change(OperatingHours next) { hours = java.util.Objects.requireNonNull(next).copy(); }
     /** 병원 ID와 요일로 구성된 식별자를 반환한다. */
     public WeeklyHoursId getId() { return id; }
     /** 실제 운영 시간 또는 휴무 정보를 반환한다. */

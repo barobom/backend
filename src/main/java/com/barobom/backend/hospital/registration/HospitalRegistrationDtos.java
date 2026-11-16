@@ -2,6 +2,7 @@ package com.barobom.backend.hospital.registration;
 
 import com.barobom.backend.auth.AuthDtos;
 import com.barobom.backend.hospital.HospitalInformation;
+import com.barobom.backend.hospital.WeeklyHoursValidator;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -60,7 +61,7 @@ public final class HospitalRegistrationDtos {
             @Schema(nullable = true, example = "09:00", description = "HH:mm. 휴무일에는 null") @Pattern(regexp = TIME_PATTERN) String openTime,
             @Schema(nullable = true, example = "18:30", description = "HH:mm. 휴무일에는 null") @Pattern(regexp = TIME_PATTERN) String closeTime,
             @Schema(nullable = true, example = "13:00", description = "점심시간이 없으면 두 값 모두 null") @Pattern(regexp = TIME_PATTERN) String breakStart,
-            @Schema(nullable = true, example = "14:00") @Pattern(regexp = TIME_PATTERN) String breakEnd) {
+            @Schema(nullable = true, example = "14:00") @Pattern(regexp = TIME_PATTERN) String breakEnd) implements WeeklyHoursValidator.Day {
         /** 저장된 신청 일정을 프론트가 사용한 HH:mm 형식으로 반환한다. */
         public static DayHours from(HospitalApplicationHours schedule) {
             var hours = schedule.getHours();

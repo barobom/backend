@@ -32,7 +32,7 @@
 
 진료·점심 시각은 한국 병원의 벽시계 시각이며 UTC로 이동시키지 않는다. LocalTime은 JDBC 4.2 직접 매핑으로 TIME에 저장해 JVM이 UTC·Asia/Seoul·America/Los_Angeles여도 입력과 실제 컬럼 값이 같도록 한다. 기존 비UTC JVM의 기본 매핑은 시각을 이동시킬 수 있어 이를 보완했다. 기존 저장 행을 일괄 변환하는 마이그레이션은 하지 않으며, 그런 로컬 개발 데이터가 있다면 입력 당시 시각과 대조해야 한다. 신청·심사 시각인 Instant는 기존처럼 UTC TIMESTAMP(6)를 사용한다.
 
-DB는 행 단위 제약을 보장한다. 병원 가입 서비스는 월~일 7행을 검증해 저장하고, 승인 서비스는 일정 7행을 확인해 실제 운영 일정에 복사한다. 승인 후 변경은 실제 운영 일정에 적용하며 신청 당시 스냅샷은 보존한다. 특정 날짜의 임시 휴진은 이번 범위에 포함하지 않는다.
+DB는 행 단위 제약을 보장한다. 병원 가입 서비스는 월~일 7행을 검증해 저장하고, 승인 서비스는 일정 7행을 확인해 실제 운영 일정에 복사한다. 승인 후 변경은 실제 운영 일정에 적용하며 신청 당시 스냅샷은 보존한다. 승인 후 일정 변경과 날짜 단위 임시 휴무는 아래 V6와 [병원 운영 일정·임시 휴무](hospital-schedule.md)를 따른다.
 
 ## 적용과 검증
 
@@ -65,3 +65,18 @@ V3는 신규 병원을 먼저 생성하고 계정 제약·외래 키를 변경�
 | user_accounts | status_changed_at | 마지막 처리 UTC 시각. 처리 전 null |
 
 신규 테이블은 없다. 상태·처리 기록 쌍·처리자 FK를 검사하고 병원·관리자 계정은 ACTIVE 및 빈 처리 기록으로 제한한다. role·created_at·id 인덱스로 환자 최근 가입순 조회를 지원한다. 병원 자체 정지는 hospitals.status를 유지한다. 자세한 규칙은 [관리자 회원 관리](patient-management.md)를 따른다.
+
+## 병원 임시 휴무 (V6)
+
+V1~V5는 유지하고 `V6__add_hospital_closures.sql`로 신규 테이블 하나를 추가한다.
+
+| 컬럼 | 역할·제약 |
+|---|---|
+| id | CHAR(36) PK |
+| hospital_id | hospitals.id FK |
+| closure_date | Asia/Seoul 진료 날짜(DATE). UTC로 이동시키지 않음 |
+| reason | 선택 사유 VARCHAR(100). 공백만인 값은 CHECK로 금지 |
+| created_by | 휴무를 지정한 user_accounts.id FK |
+| created_at | 지정 UTC 시각 TIMESTAMP(6) |
+
+`UNIQUE(hospital_id, closure_date)`로 같은 병원의 같은 날짜를 한 번만 휴무로 지정한다. 시간 단위 부분 휴무는 저장하지 않는다. 엔티티는 병원·작성자 UUID 값만 보관하고 FK는 SQL에만 둔다. 정기 휴무는 기존 hospital_operating_hours.closed를 사용한다.

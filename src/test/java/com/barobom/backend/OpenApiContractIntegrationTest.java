@@ -63,8 +63,16 @@ class OpenApiContractIntegrationTest {
                     JsonNode operation = document.path("paths").path(path).path(verb);
                     assertThat(operation.isMissingNode()).as(location + " 실행 문서 존재").isFalse();
                     // 1. 성공 응답은 컨트롤러의 실제 반환 타입과 중첩 필드까지 비교한다.
-                    assertContract(document, responseSchema(document, path, verb, success),
-                            json.constructType(handler.getMethod().getGenericReturnType()), false, location + " 응답");
+                    //    본문 없는 응답(void, 예: 204)은 문서에도 응답 모델이 없어야 한다.
+                    if (handler.getMethod().getReturnType() == void.class) {
+                        JsonNode declared = operation.path("responses").path(success);
+                        assertThat(declared.isMissingNode()).as(location + " 성공 응답 " + success + " 존재").isFalse();
+                        assertThat(declared.path("content").isMissingNode() || declared.path("content").isEmpty())
+                                .as(location + " 본문 없는 응답").isTrue();
+                    } else {
+                        assertContract(document, responseSchema(document, path, verb, success),
+                                json.constructType(handler.getMethod().getGenericReturnType()), false, location + " 응답");
+                    }
                     // 2. 요청 본문은 Jackson이 입력받는 필드와 비교한다.
                     for (var parameter : handler.getMethodParameters()) {
                         if (parameter.hasParameterAnnotation(RequestBody.class)) {
@@ -138,6 +146,10 @@ class OpenApiContractIntegrationTest {
             assertType(model, "string", location);
             if (type.hasRawClass(UUID.class)) assertThat(model.path("format").asText()).as(location).isEqualTo("uuid");
             if (type.hasRawClass(Instant.class)) assertThat(model.path("format").asText()).as(location).isEqualTo("date-time");
+        } else if (type.hasRawClass(java.time.LocalDate.class)) {
+            // 진료 날짜는 yyyy-MM-dd 문자열로 주고받는다.
+            assertType(model, "string", location);
+            assertThat(model.path("format").asText()).as(location).isEqualTo("date");
         } else if (type.hasRawClass(boolean.class) || type.hasRawClass(Boolean.class)) {
             assertType(model, "boolean", location);
         } else if (type.hasRawClass(int.class) || type.hasRawClass(Integer.class) || type.hasRawClass(long.class) || type.hasRawClass(Long.class)) {

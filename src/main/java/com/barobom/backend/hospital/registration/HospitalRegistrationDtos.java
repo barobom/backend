@@ -77,6 +77,7 @@ public final class HospitalRegistrationDtos {
     public record Policy(String termsVersion, String privacyVersion, String hospitalInfoAgreementVersion) { }
 
     /** 비밀번호와 동의 기록을 제외한 본인 담당자 정보다. */
+    @Schema(name = "HospitalApplicationApplicant")
     public record Applicant(UUID id, String email, String name, String phoneNumber) { }
 
     /** 본인의 신청 정보·현재 심사 상태·반려 사유를 제공하며 타인 계정 정보는 포함하지 않는다. */

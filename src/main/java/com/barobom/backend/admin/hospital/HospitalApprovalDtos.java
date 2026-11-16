@@ -24,6 +24,7 @@ public final class HospitalApprovalDtos {
     public record ApplicationPage(List<Item> items, int page, int size, long totalElements, int totalPages, boolean hasNext) { }
 
     /** 상세 패널의 담당자 정보이며 휴대전화는 서버에서 마스킹한다. */
+    @Schema(name = "AdminHospitalApplicationApplicant")
     public record Applicant(UUID id, String name, String email,
             @Schema(nullable = true, example = "010-****-0000", description = "기존 미입력·지원 형식 외 연락처는 null") String maskedPhoneNumber) { }
 

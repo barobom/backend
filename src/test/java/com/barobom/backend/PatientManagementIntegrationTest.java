@@ -153,7 +153,7 @@ class PatientManagementIntegrationTest {
             assertThat(fields).containsExactlyInAnyOrder("id", "name", "maskedEmail", "maskedPhoneNumber", "joinedAt", "reservationCount", "status");
             assertThat(item.path("maskedEmail").asText()).contains("***").endsWith("@example.invalid");
             assertThat(item.path("maskedPhoneNumber").asText()).isEqualTo("010-****-0000");
-            assertThat(item.path("reservationCount").isNull()).isTrue();
+            assertThat(item.path("reservationCount").asLong()).as("예약이 없는 환자는 0회").isZero();
         }
         assertThat(ids).containsExactlyInAnyOrder(byName.id().toString(), byEmail.id().toString());
         mvc.perform(get(PATH).param("keyword", byEmail.email().toUpperCase(Locale.ROOT)).header("Authorization", "Bearer " + token))
@@ -328,7 +328,7 @@ class PatientManagementIntegrationTest {
         }
         var schemas = doc.path("components").path("schemas");
         assertThat(schemas.path("ManagedPatient").path("properties").has("email")).isFalse();
-        assertThat(schemas.path("ManagedPatient").path("properties").path("reservationCount").path("type").toString()).contains("null");
+        assertThat(schemas.path("ManagedPatient").path("properties").path("reservationCount").path("type").asText()).isEqualTo("integer");
         assertThat(schemas.path("PatientStatusChange").path("properties").path("status").path("enum").toString()).contains("ACTIVE", "SUSPENDED");
         assertThat(schemas.path("StatusChange").path("properties").path("status").path("enum").toString()).contains("ACTIVE", "SUSPENDED");
         assertThat(schemas.path("Account").path("properties").has("accountStatus")).isTrue();

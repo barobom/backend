@@ -1,6 +1,6 @@
 # 프론트 연동 안내
 
-Swagger UI는 `/swagger-ui/index.html`, 실행 가능한 API의 OpenAPI JSON은 `/v3/api-docs`다. 상단 문서 선택에서 **현재 실행 API**와 **업무 API 설계 초안 (미구현)**을 구분한다. 업무 초안의 서버는 의도적으로 실행 불가능한 `.invalid` 주소다. 초안 중 구현을 마친 operation은 IMPLEMENTED로 표시하며 환자용 지도 검색·소속 환자 조회는 아직 PLANNED다. 관리자 병원명 검색은 아래 현재 API로 제공한다.
+Swagger UI는 `/swagger-ui/index.html`, 실행 가능한 API의 OpenAPI JSON은 `/v3/api-docs`다. 상단 문서 선택에서 **현재 실행 API**와 **업무 API 설계 초안 (미구현)**을 구분한다. 업무 초안의 서버는 의도적으로 실행 불가능한 `.invalid` 주소다. 초안 중 구현을 마친 operation은 IMPLEMENTED로 표시하며 환자용 지도 검색·병원 상세는 아직 PLANNED다. 관리자 병원명 검색은 아래 현재 API로 제공한다.
 
 Swagger 버튼·입력 검증 안내는 한글로 표시한다. API 경로·필드명·JSON 예시와 실제 요청·응답은 번역하지 않는다. UUID 입력란에는 숫자 순번이 아니라 조회 API가 반환한 실제 ID를 넣는다. ‘인증’에는 로그인 응답의 accessToken만 입력하며 Bearer 접두사는 자동으로 붙는다.
 
@@ -39,6 +39,8 @@ Swagger 버튼·입력 검증 안내는 한글로 표시한다. API 경로·필�
 | GET /api/v1/hospital/reservations | 병원 담당자, date·status(선택) | 200, summary(total·rescheduled·cancelled)·items | 400·401·403·503 |
 | PATCH /api/v1/hospital/reservations/{id}/status | 병원 담당자, status·expectedVersion·memo(완료 시 필수) | 200, 변경된 예약 | 400, 404 RESERVATION_NOT_FOUND, 409 INVALID_STATUS_TRANSITION·CONCURRENT_MODIFICATION |
 | GET /api/v1/hospital/calendar | 병원 담당자, month(YYYY-MM) | 200, 월 전체 날짜의 reservationCount·cancelledCount·closed | 400·401·403·503 |
+| GET /api/v1/hospital/patients | 병원 담당자, keyword·page·size | 200, 이 병원 환자 목록(마스킹 연락처·예약 수·최근 예약·초진) | 400·401·403·503 |
+| GET /api/v1/hospital/patients/{patientId}/reservations | 병원 담당자, page·size | 200, patient와 이 병원 이력(메모 포함) | 400, 404 PATIENT_NOT_FOUND |
 | GET /actuator/health/readiness | 인증 없음 | 200, status=UP | DB 장애 시 503 |
 
 환자 가입은 PATIENT를, 별도 병원 가입 신청은 HOSPITAL_ADMIN 계정을 만든다. 병원은 PENDING, hospitalId=null로 시작하므로 병원 관리 권한은 없다. role/hospitalId/status 입력으로 권한·승인 상태를 바꿀 수 없으며 SYSTEM_ADMIN의 심사 API로만 승인한다. 이메일은 앞뒤 공백 제거와 소문자 정규화를 하고 비밀번호는 UTF-8 기준 8~72바이트다. BCrypt cost 12를 사용한다.
@@ -108,7 +110,7 @@ SYSTEM_ADMIN만 `/api/v1/admin/hospitals`를 호출한다. 검색어가 바뀌�
 
 ## 관리자 회원 관리 화면
 
-SYSTEM_ADMIN만 `/api/v1/admin/patients`에서 환자를 이름 또는 이메일로 검색한다. 검색어가 바뀌면 page=0으로 조회하고 totalElements로 ‘전체 N명’을 표시한다. maskedEmail·maskedPhoneNumber를 그대로 표시하고 원본 연락처를 추정해 채우지 않는다. joinedAt은 한국 날짜로 변환한다. reservationCount=null은 `—`로 표시한다.
+SYSTEM_ADMIN만 `/api/v1/admin/patients`에서 환자를 이름 또는 이메일로 검색한다. 검색어가 바뀌면 page=0으로 조회하고 totalElements로 ‘전체 N명’을 표시한다. maskedEmail·maskedPhoneNumber를 그대로 표시하고 원본 연락처를 추정해 채우지 않는다. joinedAt은 한국 날짜로 변환한다. reservationCount는 모든 병원의 취소 제외 예약 수이며 예약이 없으면 0이다.
 
 정지·해제는 환자 계정 ID와 목표 status를 PATCH한 뒤 목록을 다시 읽는다. 병원·관리자 ID는 404 PATIENT_NOT_FOUND이며 변경되지 않는다. 로그인·내 정보에서 accountStatus=SUSPENDED면 회원별 화면 이동 전에 이용 정지 안내 화면을 표시한다. 로그인·내 정보는 유지되지만 업무 호출은 403 ACCOUNT_SUSPENDED다. 상세 계약은 [관리자 회원 관리 안내](../design/patient-management.md)를 따른다.
 
@@ -199,4 +201,4 @@ CORS는 localhost:3000·localhost:5173을 명시적으로 허용한다. credenti
 
 병원 상세에서 날짜를 고르면 `availability`로 칸을 읽고 `bookable=true`인 칸만 선택하게 한다. 예약 버튼을 누를 때 새 `Idempotency-Key`(예: `crypto.randomUUID()`)를 만들고, 네트워크 재시도에는 같은 키를 다시 쓴다. 409 SLOT_NOT_AVAILABLE이면 가능 시간을 다시 읽는다. 일정 변경·취소는 상세의 `version`을 `expectedVersion`으로 보내고, 409 CONCURRENT_MODIFICATION이면 상세를 다시 읽는다. 시각은 `+09:00` ISO 8601이다. 자세한 규칙은 [예약](../design/reservation.md)을 따른다.
 
-현재 구현 범위는 회원가입·병원 가입 신청·관리자 승인·병원·환자 이용 정지 및 해제·관리자 회원 관리·인증·병원 운영 일정과 임시 휴무·환자 예약이다. 병원 쪽 예약 관리(하루 목록·상태 변경·월간 달력)도 구현했다. 병원 지도 탐색·소속 환자 조회는 아직 PLANNED다.
+현재 구현 범위는 회원가입·병원 가입 신청·관리자 승인·병원·환자 이용 정지 및 해제·관리자 회원 관리·인증·병원 운영 일정과 임시 휴무·환자 예약이다. 병원 쪽 예약 관리(하루 목록·상태 변경·월간 달력)도 구현했다. 소속 환자 목록·이력도 구현했다. 병원 지도 탐색·병원 상세는 아직 PLANNED다.

@@ -18,12 +18,12 @@ public final class PatientManagementDtos {
             @Schema(nullable = true, description = "이메일 아이디 일부를 숨김. 지원하지 않는 기존 형식은 null") String maskedEmail,
             @Schema(nullable = true, description = "010-****-0000 형식. 기존 미입력·지원 형식 외 값은 null") String maskedPhoneNumber,
             Instant joinedAt,
-            @Schema(nullable = true, description = "예약 기능 구현 전에는 null. 화면에서 —로 표시") Integer reservationCount,
+            @Schema(description = "모든 병원의 취소 제외 예약 수") long reservationCount,
             AccountStatus status) {
         /** 원본 연락처·비밀번호·동의 기록을 제외하고 환자 목록 항목을 만든다. */
-        public static Item from(UserAccount account) {
+        public static Item from(UserAccount account, long reservationCount) {
             return new Item(account.getId(), account.getName(), maskEmail(account.getEmail()), maskPhone(account.getPhoneNumber()),
-                    account.getCreatedAt(), null, account.getStatus());
+                    account.getCreatedAt(), reservationCount, account.getStatus());
         }
     }
 

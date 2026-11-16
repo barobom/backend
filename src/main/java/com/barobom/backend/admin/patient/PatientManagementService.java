@@ -2,9 +2,13 @@ package com.barobom.backend.admin.patient;
 
 import com.barobom.backend.auth.*;
 import com.barobom.backend.common.ApiException;
+import com.barobom.backend.common.LikePatterns;
+import com.barobom.backend.reservation.ReservationRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -16,9 +20,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PatientManagementService {
     private final UserAccountRepository accounts;
+    private final ReservationRepository reservations;
 
-    /** 환자와 처리 관리자 계정을 확인할 저장소를 연결한다. */
-    public PatientManagementService(UserAccountRepository accounts) { this.accounts = accounts; }
+    /** 환자·처리 관리자 계정과 예약 건수를 확인할 저장소를 연결한다. */
+    public PatientManagementService(UserAccountRepository accounts, ReservationRepository reservations) {
+        this.accounts = accounts; this.reservations = reservations;
+    }
 
     /** 환자 이름 또는 이메일을 부분 검색하고 최근 가입 순으로 마스킹한 목록을 반환한다. */
     @Transactional(readOnly = true)
@@ -30,10 +37,15 @@ public class PatientManagementService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "검색어는 254자 이하, page는 0 이상, size는 1~50이어야 합니다. 너무 먼 페이지는 조회할 수 없습니다.");
         }
         // 2. 환자 역할 안에서만 검색한다. 이메일은 가입 때와 같이 소문자로 비교한다.
-        var result = accounts.searchByRoleAndNameOrEmail(Role.PATIENT, containsPattern(term), containsPattern(term.toLowerCase(Locale.ROOT)),
+        var result = accounts.searchByRoleAndNameOrEmail(Role.PATIENT, LikePatterns.contains(term), LikePatterns.contains(term.toLowerCase(Locale.ROOT)),
                 PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
-        // 3. 원본 연락처는 제외하고 검색 결과 전체 건수와 필요한 표 항목만 보낸다.
-        return new PatientManagementDtos.PatientPage(result.getContent().stream().map(PatientManagementDtos.Item::from).toList(),
+        // 3. 목록 환자들의 취소 제외 예약 수를 IN 집계 한 번으로 구한다.
+        Map<UUID, Long> counts = new HashMap<>();
+        var ids = result.getContent().stream().map(UserAccount::getId).toList();
+        if (!ids.isEmpty()) for (Object[] row : reservations.countActiveByPatient(ids)) counts.put((UUID) row[0], ((Number) row[1]).longValue());
+        // 4. 원본 연락처는 제외하고 검색 결과 전체 건수와 필요한 표 항목만 보낸다.
+        return new PatientManagementDtos.PatientPage(result.getContent().stream()
+                .map(account -> PatientManagementDtos.Item.from(account, counts.getOrDefault(account.getId(), 0L))).toList(),
                 page, size, result.getTotalElements(), result.getTotalPages(), result.hasNext());
     }
 
@@ -52,9 +64,6 @@ public class PatientManagementService {
         accounts.saveAndFlush(patient);
         return PatientManagementDtos.StatusResult.from(patient);
     }
-
-    /** LIKE의 특수문자를 !로 이스케이프해 검색어 자체를 부분 검색한다. */
-    private String containsPattern(String term) { return "%" + term.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"; }
 
     /** 내부 호출에서도 현재 전달된 역할이 플랫폼 관리자인지 확인한다. */
     private void requireAdmin(AuthDtos.Account caller) { if (caller.role() != Role.SYSTEM_ADMIN) throw accessDenied(); }

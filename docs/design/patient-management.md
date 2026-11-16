@@ -20,7 +20,7 @@
 | maskedEmail | 아이디 일부를 숨긴 이메일. 예: us***1@example.invalid |
 | maskedPhoneNumber | 휴대전화 뒷자리만 표시. 예: 010-****-0000 |
 | joinedAt | 서버 가입 시각. 프론트에서 Asia/Seoul 날짜로 표시 |
-| reservationCount | 예약 기능 구현 전 null. `—`로 표시하며 0회로 간주하지 않음 |
+| reservationCount | 모든 병원의 취소 제외 예약 수. 예약이 없으면 0. 목록 환자 ID를 IN으로 묶은 집계 쿼리 한 번으로 구함 |
 | status | ACTIVE는 ‘정상’, SUSPENDED는 ‘이용 정지’로 표시 |
 
 원본 email·phoneNumber, 비밀번호·동의 기록은 목록에 포함하지 않는다. 이메일 아이디가 4글자 이상이면 앞 2글자·끝 1글자만 남긴다. 3글자는 앞·끝 1글자, 2글자는 앞 1글자, 1글자는 전부 숨긴다. 도메인은 표시한다. 지원하지 않는 기존 이메일·휴대전화와 미입력 휴대전화는 null로 반환하며 원본을 임의로 보완하지 않는다.

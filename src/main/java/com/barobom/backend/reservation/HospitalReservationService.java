@@ -124,7 +124,7 @@ public class HospitalReservationService {
     }
 
     /** 예약 목록에 환자 이름·마스킹 연락처·초진 여부를 붙인다. 계정과 진료 완료 이력은 IN 조회 한 번씩이다. */
-    private List<HospitalReservationDtos.Item> items(UUID hospitalId, List<Reservation> list) {
+    List<HospitalReservationDtos.Item> items(UUID hospitalId, List<Reservation> list) {
         if (list.isEmpty()) return List.of();
         Set<UUID> patientIds = list.stream().map(Reservation::getPatientAccountId).collect(Collectors.toSet());
         Map<UUID, UserAccount> patients = accounts.findAllById(patientIds).stream().collect(Collectors.toMap(UserAccount::getId, Function.identity()));

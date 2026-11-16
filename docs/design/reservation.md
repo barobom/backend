@@ -26,6 +26,18 @@
 - 달력은 `GROUP BY reservation_date` 한 번으로 취소 제외 건수와 취소 건수를 구하고, 정기 휴무 요일·임시 휴무 날짜는 `closed=true`다.
 - 병원 쪽 예약 취소는 제공하지 않는다.
 
+## 소속 환자
+
+| 메서드·경로 | 역할 |
+|---|---|
+| GET /api/v1/hospital/patients?keyword&page&size | 이 병원에 예약한 적 있는 환자(취소만 있는 환자 포함)를 최근 예약일 순으로 |
+| GET /api/v1/hospital/patients/{patientId}/reservations?page&size | 그 환자의 이 병원 예약·진료 이력(메모 포함)을 최근 순으로 |
+
+- 환자 목록은 `reservations`에서 `DISTINCT patient_account_id`를 페이지로 뽑고, 계정·이 병원 예약 통계는 IN 조회 한 번씩으로 붙인다. keyword는 이름 부분 검색(최대 100자, `%`·`_`는 일반 문자)이다.
+- 항목: 환자 ID·이름·마스킹 연락처, `reservationCount`(이 병원 취소 제외), `lastReservationAt`(이 병원 최근 예약 시작, 취소 포함), `isFirstVisit`(이 병원 진료 완료 없음).
+- 이력은 이 병원 예약만 담는다. 다른 병원 예약은 절대 포함하지 않으며, 이 병원에 예약한 적 없는 환자 ID는 404 `PATIENT_NOT_FOUND`다. 전체 회원 목록 접근은 제공하지 않는다.
+- 관리자 회원 목록(`GET /api/v1/admin/patients`)의 `reservationCount`는 모든 병원의 취소 제외 예약 수이며 목록 환자 ID를 IN으로 묶은 집계 한 번으로 구한다.
+
 ## 칸 계산 (`SlotCalculator`)
 
 DB·시계에 의존하지 않는 순수 클래스이며 단위 테스트를 여기에 집중한다.

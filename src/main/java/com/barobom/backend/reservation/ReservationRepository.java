@@ -61,6 +61,35 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
             group by r.reservationDate""")
     List<Object[]> countByDate(@Param("hospitalId") UUID hospitalId, @Param("from") LocalDate from, @Param("to") LocalDate to);
 
+    /** 관리자 회원 목록 환자들의 취소 제외 예약 수다. [환자 ID, 건수] */
+    @Query("""
+            select r.patientAccountId, count(r) from Reservation r
+            where r.patientAccountId in :patientIds and r.status <> com.barobom.backend.reservation.ReservationStatus.CANCELLED
+            group by r.patientAccountId""")
+    List<Object[]> countActiveByPatient(@Param("patientIds") Collection<UUID> patientIds);
+
+    /** 이 병원에 예약한 적 있는 환자 ID를 최근 예약일 순으로 조회한다. 이름 부분 검색은 escape '!'를 쓴다. */
+    @Query(value = """
+            select r.patientAccountId from Reservation r, com.barobom.backend.auth.UserAccount a
+            where a.id = r.patientAccountId and r.hospitalId = :hospitalId and a.name like :pattern escape '!'
+            group by r.patientAccountId order by max(r.reservationDate) desc, r.patientAccountId asc""",
+            countQuery = """
+            select count(distinct r.patientAccountId) from Reservation r, com.barobom.backend.auth.UserAccount a
+            where a.id = r.patientAccountId and r.hospitalId = :hospitalId and a.name like :pattern escape '!'""")
+    Page<UUID> findPatientIdsOfHospital(@Param("hospitalId") UUID hospitalId, @Param("pattern") String pattern, Pageable pageable);
+
+    /** 목록 환자들의 이 병원 예약 일정·상태다. [환자 ID, 날짜, 시작 시각, 상태] */
+    @Query("""
+            select r.patientAccountId, r.reservationDate, r.startTime, r.status from Reservation r
+            where r.hospitalId = :hospitalId and r.patientAccountId in :patientIds""")
+    List<Object[]> findVisitsOfPatients(@Param("hospitalId") UUID hospitalId, @Param("patientIds") Collection<UUID> patientIds);
+
+    /** 이 병원에 그 환자의 예약이 있는지 확인한다. */
+    boolean existsByHospitalIdAndPatientAccountId(UUID hospitalId, UUID patientAccountId);
+
+    /** 이 병원에서의 그 환자 예약을 최근 순으로 조회한다. 다른 병원 예약은 포함하지 않는다. */
+    Page<Reservation> findByHospitalIdAndPatientAccountId(UUID hospitalId, UUID patientAccountId, Pageable pageable);
+
     /** 아직 끝나지 않은 확정·내원 예약을 가까운 순서로 조회한다. */
     @Query("""
             select r from Reservation r

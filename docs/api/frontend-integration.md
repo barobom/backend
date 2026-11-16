@@ -1,6 +1,6 @@
 # 프론트 연동 안내
 
-Swagger UI는 `/swagger-ui/index.html`, 실행 가능한 API의 OpenAPI JSON은 `/v3/api-docs`다. 상단 문서 선택에서 **현재 실행 API**와 **업무 API 설계 초안 (미구현)**을 구분한다. 업무 초안의 서버는 의도적으로 실행 불가능한 `.invalid` 주소이며 환자용 지도 검색·예약·환자 관리 기능은 없다. 관리자 병원명 검색은 아래 현재 API로 제공한다.
+Swagger UI는 `/swagger-ui/index.html`, 실행 가능한 API의 OpenAPI JSON은 `/v3/api-docs`다. 상단 문서 선택에서 **현재 실행 API**와 **업무 API 설계 초안 (미구현)**을 구분한다. 업무 초안의 서버는 의도적으로 실행 불가능한 `.invalid` 주소다. 초안 중 구현을 마친 operation은 IMPLEMENTED로 표시하며 환자용 지도 검색·병원 예약 관리·소속 환자 조회는 아직 PLANNED다. 관리자 병원명 검색은 아래 현재 API로 제공한다.
 
 Swagger 버튼·입력 검증 안내는 한글로 표시한다. API 경로·필드명·JSON 예시와 실제 요청·응답은 번역하지 않는다. UUID 입력란에는 숫자 순번이 아니라 조회 API가 반환한 실제 ID를 넣는다. ‘인증’에는 로그인 응답의 accessToken만 입력하며 Bearer 접두사는 자동으로 붙는다.
 
@@ -30,6 +30,12 @@ Swagger 버튼·입력 검증 안내는 한글로 표시한다. API 경로·필�
 | GET /api/v1/hospital/closures | 병원 담당자, from·to(yyyy-MM-dd) | 200, items(id·date·reason·createdAt) | 400·401·403·503 |
 | POST /api/v1/hospital/closures | 병원 담당자, date·reason JSON | 201, 추가된 임시 휴무 | 400, 409 CLOSURE_ALREADY_EXISTS, 401·403·503 |
 | DELETE /api/v1/hospital/closures/{closureId} | 병원 담당자, 휴무 ID | 204 | 400, 404 CLOSURE_NOT_FOUND, 401·403·503 |
+| GET /api/v1/hospitals/{hospitalId}/availability | ACTIVE 환자 Bearer, date(yyyy-MM-dd) | 200, closed·slots(startsAt·endsAt·bookable·reason) | 400, 404 HOSPITAL_NOT_FOUND, 401·403·503 |
+| POST /api/v1/patient/reservations | 환자, Idempotency-Key 헤더, hospitalId·startsAt·symptom JSON | 201, 예약 상세 | 400 RESERVATION_SLOT_UNAVAILABLE, 404, 409 SLOT_NOT_AVAILABLE·IDEMPOTENCY_KEY_REUSED |
+| GET /api/v1/patient/reservations | 환자, period(UPCOMING·PAST)·page·size | 200, items와 페이지 정보 | 400·401·403·503 |
+| GET /api/v1/patient/reservations/{id} | 환자, 예약 ID | 200, 예약 상세(증상·직전 일정) | 400, 404 RESERVATION_NOT_FOUND |
+| PATCH /api/v1/patient/reservations/{id}/schedule | 환자, startsAt·expectedVersion | 200, 변경된 예약 | 400, 404, 409 SLOT_NOT_AVAILABLE·CONCURRENT_MODIFICATION·INVALID_STATUS_TRANSITION |
+| POST /api/v1/patient/reservations/{id}/cancel | 환자, expectedVersion·reason | 200, 취소된 예약 | 400, 404, 409 CONCURRENT_MODIFICATION·INVALID_STATUS_TRANSITION |
 | GET /actuator/health/readiness | 인증 없음 | 200, status=UP | DB 장애 시 503 |
 
 환자 가입은 PATIENT를, 별도 병원 가입 신청은 HOSPITAL_ADMIN 계정을 만든다. 병원은 PENDING, hospitalId=null로 시작하므로 병원 관리 권한은 없다. role/hospitalId/status 입력으로 권한·승인 상태를 바꿀 수 없으며 SYSTEM_ADMIN의 심사 API로만 승인한다. 이메일은 앞뒤 공백 제거와 소문자 정규화를 하고 비밀번호는 UTF-8 기준 8~72바이트다. BCrypt cost 12를 사용한다.
@@ -153,6 +159,13 @@ async function login(baseUrl: string, credentials: { email: string; password: st
 | 404 | APPLICATION_NOT_FOUND | 병원 계정의 가입 신청 확인 안내 |
 | 404 | CLOSURE_NOT_FOUND | 임시 휴무 목록 다시 조회 |
 | 409 | CLOSURE_ALREADY_EXISTS | 같은 날짜의 임시 휴무가 이미 있음을 안내하고 목록 다시 조회 |
+| 400 | RESERVATION_SLOT_UNAVAILABLE | 예약 가능 시간을 다시 조회해 다른 칸 선택 |
+| 404 | RESERVATION_NOT_FOUND | 내 예약 목록 다시 조회 |
+| 409 | SLOT_NOT_AVAILABLE | 방금 다른 사람이 예약함. 가능 시간 다시 조회 |
+| 409 | CONCURRENT_MODIFICATION | 예약 상세를 다시 읽고 최신 version으로 재시도 |
+| 409 | INVALID_STATUS_TRANSITION | 이미 지났거나 확정이 아닌 예약. 상세 다시 조회 |
+| 409 | IDEMPOTENCY_KEY_REUSED | 새 예약이면 새 Idempotency-Key 사용 |
+| 409 | RESERVATION_CONFLICT | 병원 일정 변경이 기존 확정 예약과 충돌. 예약 먼저 조정 |
 | 405 | METHOD_NOT_ALLOWED | HTTP 메서드 확인 |
 | 409 | EMAIL_EXISTS | 중복 이메일 안내 |
 | 409 | HOSPITAL_ALREADY_REGISTERED | 이미 승인된 병원인지 확인 안내 |
@@ -171,7 +184,7 @@ CORS는 localhost:3000·localhost:5173을 명시적으로 허용한다. credenti
 
 ## 병원 운영 일정·임시 휴무 화면
 
-승인된 ACTIVE 병원 담당자만 사용한다. 화면 진입 시 `GET /api/v1/hospital/schedule`로 월~일 일정을 읽고, 저장 버튼은 7개 요일 전체를 `PUT`으로 보낸다. 일부 요일만 보내면 400이다. 임시 휴무 달력은 보이는 기간을 from·to로 조회하고, 날짜를 선택해 추가·삭제한 뒤 목록을 다시 읽는다. 지난 날짜는 추가할 수 없다. 일정 변경·휴무 추가는 기존 예약을 자동 취소하지 않으며, 예약 기능 도입 후 기존 확정 예약과 충돌하면 409를 반환한다. 자세한 규칙은 [병원 운영 일정·임시 휴무](../design/hospital-schedule.md)를 따른다.
+승인된 ACTIVE 병원 담당자만 사용한다. 화면 진입 시 `GET /api/v1/hospital/schedule`로 월~일 일정을 읽고, 저장 버튼은 7개 요일 전체를 `PUT`으로 보낸다. 일부 요일만 보내면 400이다. 임시 휴무 달력은 보이는 기간을 from·to로 조회하고, 날짜를 선택해 추가·삭제한 뒤 목록을 다시 읽는다. 지난 날짜는 추가할 수 없다. 일정 변경·휴무 추가는 기존 예약을 자동 취소하지 않으며, 기존 확정 예약과 충돌하면 409 RESERVATION_CONFLICT를 반환한다. 자세한 규칙은 [병원 운영 일정·임시 휴무](../design/hospital-schedule.md)를 따른다.
 
 - 날짜·월은 Asia/Seoul 기준, 예약 시각은 시간대가 있는 ISO 8601이다.
 - 예약자는 인증된 현재 계정 ID로 결정하고, 병원 소속은 DB에서 승인·소속을 확인한 값을 사용한다. 토큰의 과거 hospital_id만 신뢰하지 않는다.
@@ -179,4 +192,8 @@ CORS는 localhost:3000·localhost:5173을 명시적으로 허용한다. credenti
 - 점심·휴무 시간의 신규 예약은 차단한다. 진료 일정 변경 시 기존 예약과 충돌하면 409로 거부하고 자동 취소하지 않는 정책을 제안한다.
 - 예약 생성·변경·취소는 Idempotency-Key와 버전 충돌 처리, 트랜잭션 내 정원 재검사를 구현해야 한다. 아직 저장 구조나 업무 서비스는 없다.
 
-위 예약 정책은 프론트·팀 협의 전 초안이다. 현재 구현 범위는 회원가입·병원 가입 신청·관리자 승인·병원·환자 이용 정지 및 해제·관리자 회원 관리·인증·병원 운영 일정과 임시 휴무이며 실제 예약 업무는 포함하지 않는다.
+## 환자 예약 화면
+
+병원 상세에서 날짜를 고르면 `availability`로 칸을 읽고 `bookable=true`인 칸만 선택하게 한다. 예약 버튼을 누를 때 새 `Idempotency-Key`(예: `crypto.randomUUID()`)를 만들고, 네트워크 재시도에는 같은 키를 다시 쓴다. 409 SLOT_NOT_AVAILABLE이면 가능 시간을 다시 읽는다. 일정 변경·취소는 상세의 `version`을 `expectedVersion`으로 보내고, 409 CONCURRENT_MODIFICATION이면 상세를 다시 읽는다. 시각은 `+09:00` ISO 8601이다. 자세한 규칙은 [예약](../design/reservation.md)을 따른다.
+
+현재 구현 범위는 회원가입·병원 가입 신청·관리자 승인·병원·환자 이용 정지 및 해제·관리자 회원 관리·인증·병원 운영 일정과 임시 휴무·환자 예약이다. 병원 쪽 예약 관리·병원 지도 탐색·소속 환자 조회는 아직 PLANNED다.

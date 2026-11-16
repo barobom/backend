@@ -146,6 +146,10 @@ class OpenApiContractIntegrationTest {
             assertType(model, "string", location);
             if (type.hasRawClass(UUID.class)) assertThat(model.path("format").asText()).as(location).isEqualTo("uuid");
             if (type.hasRawClass(Instant.class)) assertThat(model.path("format").asText()).as(location).isEqualTo("date-time");
+        } else if (type.hasRawClass(java.time.OffsetDateTime.class)) {
+            // 예약 시각은 +09:00 오프셋이 있는 ISO 8601 문자열이다.
+            assertType(model, "string", location);
+            assertThat(model.path("format").asText()).as(location).isEqualTo("date-time");
         } else if (type.hasRawClass(java.time.LocalDate.class)) {
             // 진료 날짜는 yyyy-MM-dd 문자열로 주고받는다.
             assertType(model, "string", location);

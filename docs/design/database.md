@@ -80,3 +80,14 @@ V1~V5는 유지하고 `V6__add_hospital_closures.sql`로 신규 테이블 하나
 | created_at | 지정 UTC 시각 TIMESTAMP(6) |
 
 `UNIQUE(hospital_id, closure_date)`로 같은 병원의 같은 날짜를 한 번만 휴무로 지정한다. 시간 단위 부분 휴무는 저장하지 않는다. 엔티티는 병원·작성자 UUID 값만 보관하고 FK는 SQL에만 둔다. 정기 휴무는 기존 hospital_operating_hours.closed를 사용한다.
+
+## 예약 (V7)
+
+`V7__create_reservations.sql`로 `reservations` 테이블을 추가한다. 진료 날짜·시각은 Asia/Seoul 벽시계 값(DATE·TIME)이고 기록 시각은 UTC TIMESTAMP(6)다. 병원·환자·처리자는 user_accounts·hospitals FK이며 엔티티는 UUID 값만 보관한다.
+
+- `active_slot`은 `CASE WHEN status <> 'CANCELLED' THEN hospital_id END`로 만든 STORED 생성 컬럼이다. `UNIQUE(active_slot, reservation_date, start_time)`로 취소되지 않은 예약을 칸당 1건으로 제한한다. JPA는 이 컬럼을 매핑하지 않는다.
+- `UNIQUE(patient_account_id, idempotency_key)`로 예약 생성을 멱등하게 한다. 같은 키의 본문 비교용 SHA-256(`idempotency_fingerprint`)을 함께 저장한다.
+- `version`은 낙관적 잠금 값이다. 상태 값, 처리자·시각 쌍, 직전 일정 쌍, 메모·작성자 쌍, 시작<종료를 CHECK로 제약한다.
+- 진료 메모 컬럼은 병원 담당자 기능용이며 환자 응답에 쓰지 않는다.
+
+자세한 규칙은 [예약](reservation.md)을 따른다.

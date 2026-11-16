@@ -39,10 +39,11 @@ public class HospitalScheduleController {
 
     /** 7개 요일 운영 일정을 한 번에 교체한다. */
     @PutMapping("/schedule")
-    @Operation(summary = "병원 운영 일정 변경", description = "월~일 7개 요일을 중복 없이 모두 보내야 하며 전체를 교체합니다. 휴무일은 모든 시각이 null, 진료일은 시작<종료이고 점심시간은 둘 다 생략하거나 진료 시간 안에 있어야 합니다. 이미 잡힌 예약은 자동 취소하지 않으며, 바뀐 일정과 충돌하는 확정 예약이 있으면 409로 거부합니다(예약 기능 도입 후 적용).")
+    @Operation(summary = "병원 운영 일정 변경", description = "월~일 7개 요일을 중복 없이 모두 보내야 하며 전체를 교체합니다. 휴무일은 모든 시각이 null, 진료일은 시작<종료이고 점심시간은 둘 다 생략하거나 진료 시간 안에 있어야 합니다. 이미 잡힌 예약은 자동 취소하지 않으며, 아직 시작하지 않은 확정 예약이 바뀐 진료 시간·점심과 맞지 않으면 409 RESERVATION_CONFLICT로 거부합니다.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "변경 후 요일별 운영 일정"),
-        @ApiResponse(responseCode = "400", description = "INVALID_REQUEST: 요일 누락·중복, 시각 형식·순서 오류", content = @Content(schema = @Schema(implementation = ApiError.class)))
+        @ApiResponse(responseCode = "400", description = "INVALID_REQUEST: 요일 누락·중복, 시각 형식·순서 오류", content = @Content(schema = @Schema(implementation = ApiError.class))),
+        @ApiResponse(responseCode = "409", description = "RESERVATION_CONFLICT: 바뀐 일정과 맞지 않는 확정 예약이 있음", content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
     public HospitalScheduleDtos.Schedule replaceSchedule(@Parameter(hidden = true) AccountAuthenticationToken authentication,
             @Valid @RequestBody HospitalScheduleDtos.ScheduleUpdate input) {
@@ -65,11 +66,11 @@ public class HospitalScheduleController {
     /** 하루 단위 임시 휴무를 추가한다. */
     @PostMapping("/closures")
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "임시 휴무 추가", description = "오늘(Asia/Seoul) 이후 날짜를 하루 단위로 휴무 지정합니다. 사유는 선택이며 최대 100자입니다. 같은 날짜가 이미 있으면 409입니다. 그날의 확정 예약은 자동 취소하지 않으며 충돌하면 409로 거부합니다(예약 기능 도입 후 적용).")
+    @Operation(summary = "임시 휴무 추가", description = "오늘(Asia/Seoul) 이후 날짜를 하루 단위로 휴무 지정합니다. 사유는 선택이며 최대 100자입니다. 같은 날짜가 이미 있으면 409입니다. 그날의 확정 예약은 자동 취소하지 않으며, 아직 시작하지 않은 확정 예약이 있으면 409 RESERVATION_CONFLICT로 거부합니다.")
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "추가된 임시 휴무"),
         @ApiResponse(responseCode = "400", description = "INVALID_REQUEST: 날짜 누락·형식 오류·지난 날짜, 사유 100자 초과", content = @Content(schema = @Schema(implementation = ApiError.class))),
-        @ApiResponse(responseCode = "409", description = "CLOSURE_ALREADY_EXISTS: 같은 날짜에 임시 휴무가 있음", content = @Content(schema = @Schema(implementation = ApiError.class)))
+        @ApiResponse(responseCode = "409", description = "CLOSURE_ALREADY_EXISTS: 같은 날짜에 임시 휴무가 있음 / RESERVATION_CONFLICT: 그날 확정 예약이 있음", content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
     public HospitalScheduleDtos.Closure addClosure(@Parameter(hidden = true) AccountAuthenticationToken authentication,
             @Valid @RequestBody HospitalScheduleDtos.ClosureInput input) {

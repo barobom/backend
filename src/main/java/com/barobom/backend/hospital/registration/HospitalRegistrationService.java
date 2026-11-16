@@ -6,7 +6,6 @@ import com.barobom.backend.auth.*;
 import com.barobom.backend.common.ApiException;
 import com.barobom.backend.hospital.*;
 import java.time.Instant;
-import java.time.LocalTime;
 import java.util.*;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -50,7 +49,7 @@ public class HospitalRegistrationService {
         if (!HOSPITAL_INFO_VERSION.equals(input.hospitalInfoAgreement().version())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "AGREEMENT_VERSION_MISMATCH", "현재 병원 정보 안내를 확인하고 다시 동의해 주세요.");
         }
-        Map<Integer, OperatingHours> hours = validateHours(input.operatingHours());
+        Map<Integer, OperatingHours> hours = WeeklyHoursValidator.validate(input.operatingHours());
         String businessNumber = input.hospital().businessRegistrationNumber().replace("-", "");
         if (hospitals.existsByInformationBusinessRegistrationNumber(businessNumber)) {
             throw new ApiException(HttpStatus.CONFLICT, "HOSPITAL_ALREADY_REGISTERED", "이미 등록된 병원입니다.");
@@ -103,35 +102,6 @@ public class HospitalRegistrationService {
                 && Objects.equals(caller.hospitalId(), application.getApprovedHospitalId()) ? caller.hospitalId() : null;
         return response(application, new HospitalRegistrationDtos.Applicant(caller.id(), caller.email(), caller.name(), caller.phoneNumber()),
                 schedules.findByIdOwnerIdOrderByIdDayOfWeekAsc(application.getId()), hospitalId);
-    }
-
-    /** 월~일이 한 번씩 있는지 확인하고 진료·점심·휴무 규칙에 맞는 일정을 만든다. */
-    private Map<Integer, OperatingHours> validateHours(List<HospitalRegistrationDtos.DayHours> input) {
-        Map<Integer, OperatingHours> result = new TreeMap<>();
-        for (var day : input) {
-            // 1. 같은 요일을 여러 번 제출하거나 휴무일에 시간을 보내는 것을 막는다.
-            if (result.containsKey(day.dayOfWeek())) throw invalidHours();
-            if (day.closed()) {
-                if (day.openTime() != null || day.closeTime() != null || day.breakStart() != null || day.breakEnd() != null) throw invalidHours();
-                result.put(day.dayOfWeek(), OperatingHours.closedDay());
-                continue;
-            }
-            // 2. 진료일의 시작·종료와 점심시간 쌍을 확인한다.
-            if (day.openTime() == null || day.closeTime() == null || (day.breakStart() == null) != (day.breakEnd() == null)) throw invalidHours();
-            LocalTime open = LocalTime.parse(day.openTime()), close = LocalTime.parse(day.closeTime());
-            LocalTime start = day.breakStart() == null ? null : LocalTime.parse(day.breakStart());
-            LocalTime end = day.breakEnd() == null ? null : LocalTime.parse(day.breakEnd());
-            // 3. 점심시간은 진료 시간 안에 있어야 하며 모든 시작 시각은 종료보다 빨라야 한다.
-            if (!open.isBefore(close) || start != null && (start.isBefore(open) || !start.isBefore(end) || end.isAfter(close))) throw invalidHours();
-            result.put(day.dayOfWeek(), OperatingHours.openDay(open, close, start, end));
-        }
-        if (result.size() != 7) throw invalidHours();
-        return result;
-    }
-
-    /** 잘못된 운영 일정은 저장 오류 대신 공통 입력 오류로 안내한다. */
-    private ApiException invalidHours() {
-        return new ApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "월~일의 진료·점심시간과 휴무 설정을 확인해 주세요.");
     }
 
     /** 엔티티에서 필요한 값만 꺼내고 일정은 월요일부터 정렬해 응답한다. */

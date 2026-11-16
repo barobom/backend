@@ -19,7 +19,9 @@ def log(kind,message):
     line=datetime.now(ZoneInfo('Asia/Seoul')).isoformat(timespec='seconds')+' ['+run+'] '+kind+' '+clean(str(message))
     print(line,flush=True)
 revision=subprocess.run(['git','rev-parse','HEAD'],cwd=root,capture_output=True,text=True,check=True).stdout.strip()
-log('계획','목적=실제 MySQL 기반 빌드·통합 검증; 위치=로컬 Docker/Java 17; 명령=./gradlew clean build --no-daemon; 기준=모든 테스트 통과, 마이그레이션 성공, DB 컨테이너 종료')
+# Windows는 셸 스크립트 gradlew를 직접 실행할 수 없으므로 gradlew.bat을 사용한다. Mac/Linux는 기존 ./gradlew를 그대로 쓴다.
+gradle=str(root/'gradlew.bat') if os.name=='nt' else './gradlew'
+log('계획','목적=실제 MySQL 기반 빌드·통합 검증; 위치=로컬 Docker/Java 17; 명령='+('gradlew.bat' if os.name=='nt' else './gradlew')+' clean build --no-daemon; 기준=모든 테스트 통과, 마이그레이션 성공, DB 컨테이너 종료')
 log('환경','소스='+revision+'; MySQL 8.4; 임시 DB 1개; 실제 사용자 정보=0건')
 started=time.monotonic();created=False;exit_code=1;cleanup=False
 try:
@@ -37,7 +39,8 @@ try:
     port=mapping.rsplit(':',1)[1]
     env.update({'TEST_DATABASE_URL':'jdbc:mysql://127.0.0.1:'+port+'/barobom?connectionTimeZone=UTC','TEST_DATABASE_USERNAME':'barobom_test','TEST_DATABASE_PASSWORD':password,'TEST_JWT_SECRET_BASE64':jwt_secret})
     log('준비','DB 접속 준비 완료; 임시 비밀번호는 환경 변수로만 전달')
-    p=subprocess.Popen(['./gradlew','clean','build','--no-daemon'],cwd=root,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1)
+    # Gradle 출력은 UTF-8이다. Windows 기본 코드 페이지(cp949)로 읽으면 한글에서 중단되므로 명시하고, 깨진 바이트는 대체 문자로 남긴다.
+    p=subprocess.Popen([gradle,'clean','build','--no-daemon'],cwd=root,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf-8',errors='replace',bufsize=1)
     for line in p.stdout:
         log('Gradle',line.rstrip())
     exit_code=p.wait()

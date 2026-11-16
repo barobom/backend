@@ -85,6 +85,22 @@ public class Reservation {
         return true;
     }
 
+    /** 병원 담당자의 내원·진료 완료·미내원 처리다. 전이 규칙은 서비스가 먼저 검사한다. 진료 완료는 메모를 함께 기록한다. */
+    public void changeStatus(ReservationStatus next, UUID changedBy, String completionMemo, Instant now) {
+        status = Objects.requireNonNull(next);
+        statusChangedBy = Objects.requireNonNull(changedBy);
+        statusChangedAt = Objects.requireNonNull(now);
+        if (next == ReservationStatus.COMPLETED) {
+            memo = Objects.requireNonNull(completionMemo);
+            memoWrittenBy = changedBy;
+            memoWrittenAt = now;
+        }
+        updatedAt = now;
+    }
+
+    /** 진료 메모를 반환한다. 병원 담당자 응답에서만 사용한다. */
+    public String getMemo() { return memo; }
+
     /** API에 노출하는 1부터 시작하는 버전이다. expectedVersion과 비교한다. */
     public long apiVersion() { return version == null ? 1 : version + 1; }
 

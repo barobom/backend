@@ -147,11 +147,7 @@ public class HospitalApprovalService {
     private UserAccount applicant(UserAccount account) { if (account == null) throw applicantConflict(); return account; }
 
     /** 저장된 휴대전화만 마스킹하며 미입력·지원 형식 외 값은 노출하지 않는다. */
-    private String maskedPhone(String phone) {
-        if (phone == null) return null;
-        String digits = phone.replace("-", "");
-        return digits.matches("010[0-9]{8}") ? "010-****-" + digits.substring(7) : null;
-    }
+    private String maskedPhone(String phone) { return com.barobom.backend.common.ContactMasking.phone(phone); }
 
     /** 신청을 찾지 못했을 때 사용할 공개 오류다. */
     private ApiException notFound() { return new ApiException(HttpStatus.NOT_FOUND, "APPLICATION_NOT_FOUND", "가입 신청을 찾을 수 없습니다."); }

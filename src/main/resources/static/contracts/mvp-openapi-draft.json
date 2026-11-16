@@ -1199,13 +1199,13 @@
     },
     "/api/v1/hospital/patients": {
       "get": {
-        "summary": "[미구현] 소속 병원의 환자 목록",
-        "description": "프론트 협의용 설계 초안입니다. 실제 서버에 이 업무 기능은 없습니다. 해당 병원 예약 이력이 있는 환자만 반환하는 초안입니다. 전체 사용자 목록 접근은 제공하지 않습니다.",
+        "summary": "소속 병원의 환자 목록",
+        "description": "이 병원에 예약한 적 있는 환자만 최근 예약일 순으로 반환합니다. keyword는 이름 부분 검색입니다. 전체 회원 목록 접근은 제공하지 않습니다.",
         "operationId": "get__api_v1_hospital_patients",
         "tags": [
           "병원 관리"
         ],
-        "x-implementation-status": "PLANNED",
+        "x-implementation-status": "IMPLEMENTED",
         "security": [
           {
             "bearerAuth": []
@@ -1213,28 +1213,40 @@
         ],
         "parameters": [
           {
-            "name": "cursor",
+            "name": "keyword",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 100,
+              "default": ""
             }
           },
           {
-            "name": "limit",
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
             "in": "query",
             "required": false,
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 100,
+              "maximum": 50,
               "default": 20
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "설계 응답 — 아직 구현되지 않음",
+            "description": "조회 결과",
             "content": {
               "application/json": {
                 "schema": {
@@ -1244,32 +1256,40 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/Error400"
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error409"
+            "description": "ACCESS_DENIED / HOSPITAL_APPROVAL_REQUIRED / HOSPITAL_SUSPENDED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
     },
     "/api/v1/hospital/patients/{patientId}/reservations": {
       "get": {
-        "summary": "[미구현] 소속 환자의 예약 이력",
-        "description": "프론트 협의용 설계 초안입니다. 실제 서버에 이 업무 기능은 없습니다. 소속 병원과 연결된 예약만 반환하고 다른 병원의 이력은 노출하지 않는 초안입니다.",
+        "summary": "소속 환자의 예약 이력",
+        "description": "이 병원 예약만 최근 순으로 반환하며 진료 메모를 포함합니다. 다른 병원의 이력은 노출하지 않습니다.",
         "operationId": "get__api_v1_hospital_patients__patientId__reservations",
         "tags": [
           "병원 관리"
         ],
-        "x-implementation-status": "PLANNED",
+        "x-implementation-status": "IMPLEMENTED",
         "security": [
           {
             "bearerAuth": []
@@ -1286,50 +1306,70 @@
             }
           },
           {
-            "name": "cursor",
+            "name": "page",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
             }
           },
           {
-            "name": "limit",
+            "name": "size",
             "in": "query",
             "required": false,
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 100,
+              "maximum": 50,
               "default": 20
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "설계 응답 — 아직 구현되지 않음",
+            "description": "조회 결과",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReservationPage"
+                  "$ref": "#/components/schemas/PatientHistory"
                 }
               }
             }
           },
           "400": {
-            "$ref": "#/components/responses/Error400"
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PATIENT_NOT_FOUND: 이 병원에 예약한 적 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error409"
+            "description": "ACCESS_DENIED / HOSPITAL_APPROVAL_REQUIRED / HOSPITAL_SUSPENDED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -1522,77 +1562,6 @@
           "timezone",
           "closed",
           "slots"
-        ],
-        "additionalProperties": false
-      },
-      "Reservation": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "hospitalId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "hospitalName": {
-            "type": "string"
-          },
-          "patientId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "startsAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "endsAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "CONFIRMED",
-              "CANCELLED",
-              "CHECKED_IN",
-              "COMPLETED",
-              "NO_SHOW"
-            ]
-          },
-          "version": {
-            "type": "integer",
-            "minimum": 1
-          }
-        },
-        "required": [
-          "id",
-          "hospitalId",
-          "patientId",
-          "startsAt",
-          "endsAt",
-          "status",
-          "version"
-        ],
-        "additionalProperties": false
-      },
-      "ReservationPage": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Reservation"
-            }
-          },
-          "pageInfo": {
-            "$ref": "#/components/schemas/PageInfo"
-          }
-        },
-        "required": [
-          "items",
-          "pageInfo"
         ],
         "additionalProperties": false
       },
@@ -1828,21 +1797,33 @@
           "name": {
             "type": "string"
           },
+          "maskedPhoneNumber": {
+            "type": "string",
+            "nullable": true,
+            "example": "010-****-0000"
+          },
           "reservationCount": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "description": "이 병원의 취소 제외 예약 수"
           },
           "lastReservationAt": {
             "type": "string",
             "format": "date-time",
-            "nullable": true
+            "description": "이 병원의 가장 최근 예약 시작(취소 포함)"
+          },
+          "isFirstVisit": {
+            "type": "boolean",
+            "description": "이 병원에서 진료 완료된 예약이 없으면 true"
           }
         },
         "required": [
           "patientId",
           "name",
+          "maskedPhoneNumber",
           "reservationCount",
-          "lastReservationAt"
+          "lastReservationAt",
+          "isFirstVisit"
         ],
         "additionalProperties": false
       },
@@ -1855,13 +1836,29 @@
               "$ref": "#/components/schemas/Patient"
             }
           },
-          "pageInfo": {
-            "$ref": "#/components/schemas/PageInfo"
+          "page": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "totalElements": {
+            "type": "integer"
+          },
+          "totalPages": {
+            "type": "integer"
+          },
+          "hasNext": {
+            "type": "boolean"
           }
         },
         "required": [
           "items",
-          "pageInfo"
+          "page",
+          "size",
+          "totalElements",
+          "totalPages",
+          "hasNext"
         ],
         "additionalProperties": false
       },
@@ -2127,6 +2124,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
           "startTime": {
             "type": "string",
             "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
@@ -2192,6 +2193,7 @@
         },
         "required": [
           "reservationId",
+          "date",
           "startTime",
           "endTime",
           "durationMinutes",
@@ -2253,6 +2255,45 @@
           "timezone",
           "summary",
           "items"
+        ],
+        "additionalProperties": false
+      },
+      "PatientHistory": {
+        "type": "object",
+        "properties": {
+          "patient": {
+            "$ref": "#/components/schemas/Patient"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HospitalReservation"
+            }
+          },
+          "page": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "totalElements": {
+            "type": "integer"
+          },
+          "totalPages": {
+            "type": "integer"
+          },
+          "hasNext": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "patient",
+          "items",
+          "page",
+          "size",
+          "totalElements",
+          "totalPages",
+          "hasNext"
         ],
         "additionalProperties": false
       }

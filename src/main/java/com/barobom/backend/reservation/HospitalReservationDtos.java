@@ -20,7 +20,7 @@ public final class HospitalReservationDtos {
 
     /** 하루 목록의 한 예약이다. 진료 메모는 소속 병원 담당자에게만 보인다. */
     @Schema(name = "HospitalReservation")
-    public record Item(UUID reservationId, @Schema(example = "10:00") String startTime, @Schema(example = "10:30") String endTime,
+    public record Item(UUID reservationId, @Schema(example = "2026-11-18") LocalDate date, @Schema(example = "10:00") String startTime, @Schema(example = "10:30") String endTime,
             @Schema(example = "30") int durationMinutes, UUID patientId, String patientName,
             @Schema(nullable = true, example = "010-****-0000") String maskedPhoneNumber,
             @JsonProperty("isFirstVisit") @Schema(description = "이 병원에서 이 예약 전에 진료 완료된 예약이 없으면 true") boolean firstVisit,
@@ -30,7 +30,7 @@ public final class HospitalReservationDtos {
             @Schema(nullable = true) String symptom, @Schema(nullable = true) String memo, @Schema(example = "1") long version) {
         /** 예약과 환자 계정에서 화면에 필요한 값만 꺼낸다. */
         static Item from(Reservation reservation, UserAccount patient, boolean firstVisit) {
-            return new Item(reservation.getId(), reservation.getStartTime().format(TIME), reservation.getEndTime().format(TIME),
+            return new Item(reservation.getId(), reservation.getReservationDate(), reservation.getStartTime().format(TIME), reservation.getEndTime().format(TIME),
                     SlotCalculator.SLOT_MINUTES, reservation.getPatientAccountId(), patient.getName(), ContactMasking.phone(patient.getPhoneNumber()),
                     firstVisit, reservation.getStatus(), reservation.getPreviousDate(),
                     reservation.getPreviousStartTime() == null ? null : reservation.getPreviousStartTime().format(TIME),

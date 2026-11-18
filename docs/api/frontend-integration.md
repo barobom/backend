@@ -14,7 +14,7 @@ Swagger 버튼·입력 검증 안내는 한글로 표시한다. API 경로·필�
 | POST /api/v1/auth/login | email·password JSON | 200, accessToken·tokenType·expiresIn·role·accountStatus·approvalStatus·hospitalId·hospitalStatus | 400 INVALID_REQUEST, 401 INVALID_CREDENTIALS |
 | GET /api/v1/auth/me | Authorization: Bearer 헤더 | 200, 현재 계정·권한·승인 정보 | 401 UNAUTHORIZED, 503 AUTHENTICATION_UNAVAILABLE |
 | GET /api/v1/hospital-applications/policy | 인증 없음 | 200, 공통 두 동의·병원 정보 동의 버전 | 500 |
-| POST /api/v1/hospital-applications | account·hospital·hospitalInfoAgreement·operatingHours JSON | 201, 신청 정보·status=PENDING | 400 입력·버전 오류, 409 이메일·기등록 병원 충돌 |
+| POST /api/v1/hospital-applications | account·hospital(latitude·longitude 필수 포함)·hospitalInfoAgreement·operatingHours JSON | 201, 신청 정보·status=PENDING | 400 입력·버전 오류, 409 이메일·기등록 병원 충돌 |
 | GET /api/v1/hospital-applications/me | Authorization: Bearer 헤더 | 200, 본인 신청·현재 상태·반려 사유 | 401 UNAUTHORIZED, 403 ACCESS_DENIED, 404 APPLICATION_NOT_FOUND, 503 AUTHENTICATION_UNAVAILABLE |
 | GET /api/v1/admin/hospital-applications/summary | SYSTEM_ADMIN Bearer | 200, pendingCount·approvedCount·rejectedCount | 401·403·503 |
 | GET /api/v1/admin/hospital-applications | SYSTEM_ADMIN, status·page·size | 200, items와 페이지 정보 | 400 INVALID_REQUEST, 401·403·503 |
@@ -93,6 +93,8 @@ Swagger 버튼·입력 검증 안내는 한글로 표시한다. API 경로·필�
 피그마의 담당자·병원 정보 화면과 운영 일정 화면을 클라이언트에서 이어서 입력받고, 마지막 신청 버튼에서 한 번에 제출한다. 중간 화면에서는 서버 계정이나 임시 비밀번호 기록을 만들지 않는다. 요청 전체 예시와 입력 규칙은 [병원 가입 신청 안내](../design/hospital-registration.md)를 따른다.
 
 `/api/v1/hospital-applications/policy`의 세 버전과 실제 안내를 확인하고 공통 두 동의·병원 정보 동의를 제출한다. 공통 동의를 체크박스 하나로 표시한다면 이용약관·개인정보 안내를 모두 표시한 뒤 두 값을 함께 전달한다. 비밀번호 확인은 프론트에서 비교하며 요청에 별도 필드로 보내지 않는다.
+
+병원 주소를 카카오 주소 검색으로 고르면 같은 결과의 `y`를 `hospital.latitude`, `x`를 `hospital.longitude`에 숫자로 넣어 보낸다. 카카오는 문자열로 주므로 숫자로 바꾼다. 좌표가 없거나 범위를 벗어나면 400 INVALID_REQUEST다.
 
 신청 성공 후 공통 로그인으로 받은 `role=HOSPITAL_ADMIN`, `approvalStatus=PENDING`을 보고 승인 대기 화면으로 이동한다. 승인 대기·반려 상태에도 `/api/v1/hospital-applications/me`는 가능하지만 `/api/v1/hospital/**`는 403이다. 본인 조회에 신청 ID나 계정 ID를 보내지 않는다. 반려 후 수정·재신청, 승인 결과 메일 발송은 이번 범위가 아니다.
 

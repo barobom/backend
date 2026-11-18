@@ -113,7 +113,7 @@ class HospitalRegistrationSchemaIntegrationTest {
         assertThat(applicationHours.findById(new WeeklyHoursId(application.getId(), 7)).orElseThrow()
                 .getHours().isClosed()).isTrue();
     }
-    /** 실제 병원 일정과 주소가 저장되고 좌표 컬럼은 없는지 검증한다. */
+    /** 실제 병원 일정과 주소가 저장되고, 좌표 없이 만든 병원은 좌표가 NULL로 남는지 검증한다. */
     @Test void persistsHospitalAndOperatingHoursWithoutGeocoding() {
         // 1. 가상 병원과 진료일·휴무일을 저장한다.
         Hospital hospital = hospital();
@@ -128,10 +128,24 @@ class HospitalRegistrationSchemaIntegrationTest {
                 .getHours().getOpenTime()).isEqualTo(LocalTime.of(9, 0));
         assertThat(operatingHours.findById(new WeeklyHoursId(hospital.getId(), 7)).orElseThrow()
                 .getHours().isClosed()).isTrue();
-        // 3. 프론트에서 좌표를 찾는 설계대로 위도·경도 컬럼이 없는지 확인한다.
-        assertThat(jdbc.queryForList("select column_name from information_schema.columns where table_schema='barobom'"
-                + " and table_name in ('hospitals','hospital_signup_applications')", String.class))
-                .doesNotContain("latitude", "longitude");
+        // 3. 서버는 주소를 좌표로 변환하지 않으므로 좌표 없이 만든 병원은 NULL로 남는다.
+        assertThat(jdbc.queryForMap("select latitude,longitude from barobom.hospitals where id=?", hospital.getId().toString()).values())
+                .containsOnlyNulls();
+    }
+    /** 좌표는 둘 다 있거나 둘 다 NULL이어야 하고 WGS84 범위 안이어야 한다. */
+    @Test void requiresCoordinatePairWithinRange() {
+        String id = hospital().getId().toString();
+        // 1. 정상 좌표는 소수 7자리 그대로 저장된다.
+        jdbc.update("update barobom.hospitals set latitude=?,longitude=? where id=?", "37.4765123", "126.9816000", id);
+        assertThat(jdbc.queryForObject("select latitude from barobom.hospitals where id=?", java.math.BigDecimal.class, id))
+                .isEqualTo(new java.math.BigDecimal("37.4765123"));
+        // 2. 한쪽만 있거나 범위를 벗어나면 CHECK 위반이다.
+        assertSqlViolation(() -> jdbc.update("update barobom.hospitals set latitude=37.5,longitude=null where id=?", id), 3819);
+        assertSqlViolation(() -> jdbc.update("update barobom.hospitals set latitude=91,longitude=127 where id=?", id), 3819);
+        assertSqlViolation(() -> jdbc.update("update barobom.hospitals set latitude=37.5,longitude=-181 where id=?", id), 3819);
+        String applicationId = application().getId().toString();
+        assertSqlViolation(() -> jdbc.update("update barobom.hospital_signup_applications set latitude=null,longitude=127 where id=?",
+                applicationId), 3819);
     }
     /** 같은 사업자번호의 병원과 같은 계정의 중복 신청을 차단하는지 검증한다. */
     @Test void rejectsDuplicateBusinessNumberAndApplicant() {

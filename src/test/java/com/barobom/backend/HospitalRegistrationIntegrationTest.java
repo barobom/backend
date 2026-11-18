@@ -72,7 +72,7 @@ class HospitalRegistrationIntegrationTest {
         Map<String, Object> account = new HashMap<>(Map.of("email", email, "password", PASSWORD,
                 "name", "가상 담당자", "phoneNumber", "010-0000-0000", "agreements", agreements));
         Map<String, Object> hospital = new HashMap<>(Map.of("name", "가상 병원", "departmentCode", "INTERNAL_MEDICINE",
-                "businessRegistrationNumber", businessNumber(), "address", "가상 주소 1", "addressDetail", "가상 3층", "phoneNumber", "02-000-0000"));
+                "latitude", 37.4765, "longitude", 126.9816, "businessRegistrationNumber", businessNumber(), "address", "가상 주소 1", "addressDetail", "가상 3층", "phoneNumber", "02-000-0000"));
         return new HashMap<>(Map.of("account", account, "hospital", hospital, "operatingHours", hours(),
                 "hospitalInfoAgreement", new HashMap<>(Map.of("agreed", true, "version", "v1"))));
     }
@@ -124,6 +124,8 @@ class HospitalRegistrationIntegrationTest {
         String number = (String) object(input, "hospital").get("businessRegistrationNumber");
         object(input, "hospital").put("businessRegistrationNumber", number.substring(0, 3) + "-" + number.substring(3, 5) + "-" + number.substring(5));
         List<Map<String, Object>> hours = hours(); Collections.reverse(hours); input.put("operatingHours", hours);
+        // 카카오 좌표처럼 소수 자릿수가 긴 값은 소수 7자리로 반올림해 저장한다.
+        object(input, "hospital").put("latitude", 37.47651235); object(input, "hospital").put("longitude", 126.98160004);
         Instant before = Instant.now().minusSeconds(1);
         // 2. 승인 대기로 접수되고 비밀번호·토큰·동의 기록을 반환하지 않는지 확인한다.
         byte[] body = submit(input).andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("PENDING"))
@@ -139,7 +141,8 @@ class HospitalRegistrationIntegrationTest {
                 .andExpect(jsonPath("$.reviewedAt").isEmpty()).andExpect(jsonPath("$.rejectionReason").isEmpty())
                 .andExpect(jsonPath("$.account").doesNotExist()).andExpect(jsonPath("$.accessToken").doesNotExist())
                 .andExpect(jsonPath("$.applicant.password").doesNotExist()).andExpect(jsonPath("$.applicant.passwordHash").doesNotExist())
-                .andExpect(jsonPath("$.hospitalInfoAgreement").doesNotExist()).andExpect(jsonPath("$.hospital.latitude").doesNotExist())
+                .andExpect(jsonPath("$.hospitalInfoAgreement").doesNotExist())
+                .andExpect(jsonPath("$.hospital.latitude").value(37.4765124)).andExpect(jsonPath("$.hospital.longitude").value(126.9816))
                 .andReturn().getResponse().getContentAsByteArray();
         String applicationId = json.readTree(body).path("id").asText();
         // 3. 실제 DB의 계정·신청·일정과 서버 동의 시각을 확인한다.
@@ -153,6 +156,9 @@ class HospitalRegistrationIntegrationTest {
         assertThat(applicant.getPrivacyAgreedAt()).isEqualTo(applicant.getTermsAgreedAt());
         Map<String, Object> agreement = jdbc.queryForMap("select hospital_info_agreement_version,hospital_info_agreed_at from barobom.hospital_signup_applications where id=?", applicationId);
         assertThat(agreement.get("hospital_info_agreement_version")).isEqualTo("v1");
+        Map<String, Object> coordinates = jdbc.queryForMap("select latitude,longitude from barobom.hospital_signup_applications where id=?", applicationId);
+        assertThat(coordinates.get("latitude")).isEqualTo(new java.math.BigDecimal("37.4765124"));
+        assertThat(coordinates.get("longitude")).isEqualTo(new java.math.BigDecimal("126.9816000"));
         assertThat(((java.sql.Timestamp) agreement.get("hospital_info_agreed_at")).toInstant()).isEqualTo(applicant.getTermsAgreedAt());
         assertThat(schedules.findByIdOwnerIdOrderByIdDayOfWeekAsc(UUID.fromString(applicationId))).hasSize(7);
         assertThat(hospitals.existsByInformationBusinessRegistrationNumber(number)).isFalse();
@@ -184,6 +190,27 @@ class HospitalRegistrationIntegrationTest {
                 Arguments.of("hospital", "phoneNumber", "02 000 0000"), Arguments.of("account", "email", "invalid"),
                 Arguments.of("account", "name", " "), Arguments.of("account", "phoneNumber", "01100000000"),
                 Arguments.of("account", "password", "short"), Arguments.of("account", "password", "가".repeat(25)));
+    }
+
+    /** null·범위 밖·숫자가 아닌 좌표 사례다. */
+    static Stream<Arguments> invalidCoordinates() {
+        return Stream.of(Arguments.of("latitude", null), Arguments.of("longitude", null),
+                Arguments.of("latitude", 90.0000001), Arguments.of("latitude", -91), Arguments.of("longitude", 180.5),
+                Arguments.of("longitude", -181), Arguments.of("latitude", "북위"));
+    }
+
+    /** 좌표가 없거나 WGS84 범위를 벗어나면 계정을 저장하기 전에 거절한다. */
+    @ParameterizedTest(name = "{index}: {0}={1}") @MethodSource("invalidCoordinates")
+    void rejectsInvalidCoordinates(String field, Object value) throws Exception {
+        String email = email(); Map<String, Object> input = submission(email); object(input, "hospital").put(field, value);
+        rejects(email, input, "INVALID_REQUEST");
+    }
+
+    /** 위도·경도를 아예 보내지 않은 이전 형식의 요청도 거절한다. */
+    @Test void rejectsSubmissionWithoutCoordinates() throws Exception {
+        String email = email(); Map<String, Object> input = submission(email);
+        object(input, "hospital").remove("latitude"); object(input, "hospital").remove("longitude");
+        rejects(email, input, "INVALID_REQUEST");
     }
 
     /** 잘못된 병원·담당자 정보는 계정을 저장하기 전에 거절한다. */

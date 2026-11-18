@@ -158,6 +158,9 @@ class OpenApiContractIntegrationTest {
             assertType(model, "boolean", location);
         } else if (type.hasRawClass(int.class) || type.hasRawClass(Integer.class) || type.hasRawClass(long.class) || type.hasRawClass(Long.class)) {
             assertType(model, "integer", location);
+        } else if (type.hasRawClass(double.class) || type.hasRawClass(Double.class) || type.hasRawClass(java.math.BigDecimal.class)) {
+            // 좌표 같은 소수는 number로 주고받는다.
+            assertType(model, "number", location);
         } else {
             assertType(model, "object", location);
             var description = request ? json.getDeserializationConfig().introspect(type) : json.getSerializationConfig().introspect(type);

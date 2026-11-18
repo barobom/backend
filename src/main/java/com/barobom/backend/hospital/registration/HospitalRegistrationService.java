@@ -5,6 +5,7 @@ import static com.barobom.backend.auth.AccountInputRules.*;
 import com.barobom.backend.auth.*;
 import com.barobom.backend.common.ApiException;
 import com.barobom.backend.hospital.*;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -73,10 +74,11 @@ public class HospitalRegistrationService {
             throw e;
         }
 
-        // 3. 좌표 변환 없이 주소 문자열과 신청 당시의 동의·일정을 저장한다.
+        // 3. 주소 문자열과 프론트가 변환한 좌표, 신청 당시의 동의·일정을 저장한다. 서버는 주소를 다시 변환하지 않는다.
         var hospital = input.hospital();
         HospitalInformation information = new HospitalInformation(hospital.name(), hospital.departmentCode(), businessNumber,
-                hospital.address(), hospital.addressDetail(), hospital.phoneNumber().replace("-", ""));
+                hospital.address(), hospital.addressDetail(), hospital.phoneNumber().replace("-", ""),
+                BigDecimal.valueOf(hospital.latitude()), BigDecimal.valueOf(hospital.longitude()));
         HospitalSignupApplication application = applications.saveAndFlush(HospitalSignupApplication.submit(
                 applicant.getId(), information, HOSPITAL_INFO_VERSION, agreedAt));
         List<HospitalApplicationHours> savedHours = schedules.saveAllAndFlush(hours.entrySet().stream()

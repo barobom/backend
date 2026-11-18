@@ -15,7 +15,7 @@
 |---|---|
 | id | 정지·해제할 실제 병원 식별자 |
 | hospitalName, departmentCode | 병원명과 진료과. 진료과 코드의 표시 이름은 프론트에서 변환 |
-| address, addressDetail | 저장된 주소와 상세 주소. 좌표 변환은 프론트 카카오맵 사용 |
+| address, addressDetail | 저장된 주소와 상세 주소. 좌표는 가입 신청 때 프론트가 카카오 주소 검색으로 변환해 보낸 값을 저장 |
 | phoneNumber | 담당자 개인 휴대전화가 아닌 병원 대표 전화 |
 | todayReservationCount | 예약 기능 구현 전에는 null. 화면에서 `—`로 표시하며 0건으로 간주하지 않음 |
 | status | ACTIVE는 ‘승인 완료’, SUSPENDED는 ‘이용 정지’로 표시 |

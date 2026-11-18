@@ -25,7 +25,7 @@ public final class HospitalRegistrationDtos {
             @NotNull @Valid InfoAgreement hospitalInfoAgreement,
             @NotNull @Size(min = 7, max = 7) List<@NotNull @Valid DayHours> operatingHours) { }
 
-    /** 주소 문자열과 담당자 연락처를 구분해 받는 신청 당시 병원 정보다. */
+    /** 주소 문자열·프론트가 변환한 좌표와 담당자 연락처를 구분해 받는 신청 당시 병원 정보다. */
     public record HospitalInput(@NotBlank @Size(max = 100) String name,
             @Schema(example = "INTERNAL_MEDICINE", description = "프론트와 합의한 영문 대문자 진료과 코드")
             @NotBlank @Pattern(regexp = "^[A-Z][A-Z0-9_]{1,29}$") String departmentCode,
@@ -34,7 +34,12 @@ public final class HospitalRegistrationDtos {
             @NotBlank @Size(max = 255) String address,
             @Schema(nullable = true, description = "층·호수 등 상세 주소") @Size(max = 100) String addressDetail,
             @Schema(example = "02-000-0000", description = "국내 대표 전화. 숫자 9~12자리 또는 지역번호-국번-번호 형식")
-            @NotBlank @Pattern(regexp = "^(?:0[0-9]{8,11}|0[0-9]{1,3}-[0-9]{3,4}-[0-9]{4})$") String phoneNumber) {
+            @NotBlank @Pattern(regexp = "^(?:0[0-9]{8,11}|0[0-9]{1,3}-[0-9]{3,4}-[0-9]{4})$") String phoneNumber,
+            @Schema(example = "37.4765000", description = "WGS84 위도. 프론트가 주소 검색(카카오)으로 변환한 값이며 소수 7자리로 반올림해 저장. "
+                    + "신청에 필수이고, 좌표 저장 기능 이전의 신청 조회 응답에서만 null")
+            @NotNull @DecimalMin("-90") @DecimalMax("90") Double latitude,
+            @Schema(example = "126.9816000", description = "WGS84 경도. 위도와 같은 규칙")
+            @NotNull @DecimalMin("-180") @DecimalMax("180") Double longitude) {
         /** 표시용 입력의 앞뒤 공백만 정리하고 번호의 하이픈은 저장 단계에서 제거한다. */
         public HospitalInput {
             name = strip(name); departmentCode = strip(departmentCode);
@@ -46,7 +51,9 @@ public final class HospitalRegistrationDtos {
         public static HospitalInput from(HospitalInformation information) {
             return new HospitalInput(information.getName(), information.getDepartmentCode(),
                     information.getBusinessRegistrationNumber(), information.getAddress(),
-                    information.getAddressDetail(), information.getPhoneNumber());
+                    information.getAddressDetail(), information.getPhoneNumber(),
+                    information.getLatitude() == null ? null : information.getLatitude().doubleValue(),
+                    information.getLongitude() == null ? null : information.getLongitude().doubleValue());
         }
     }
 

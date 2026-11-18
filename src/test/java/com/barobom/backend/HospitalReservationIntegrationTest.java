@@ -63,7 +63,7 @@ class HospitalReservationIntegrationTest {
                 "breakStart", "13:00", "breakEnd", "14:00"));
         var input = Map.of("account", Map.of("email", email, "password", PASSWORD, "name", "가상 담당자", "phoneNumber", "01000000000",
                 "agreements", Map.of("termsAgreed", true, "termsVersion", "v1", "privacyAgreed", true, "privacyVersion", "v1")),
-                "hospital", Map.of("name", "가상 관리 병원", "departmentCode", "INTERNAL_MEDICINE", "businessRegistrationNumber", Long.toString(BUSINESS.incrementAndGet()),
+                "hospital", Map.of("name", "가상 관리 병원", "departmentCode", "INTERNAL_MEDICINE", "latitude", 37.4765, "longitude", 126.9816, "businessRegistrationNumber", Long.toString(BUSINESS.incrementAndGet()),
                         "address", "가상 기본 주소", "phoneNumber", "02-000-0000"),
                 "hospitalInfoAgreement", Map.of("agreed", true, "version", "v1"), "operatingHours", hours);
         JsonNode application = body(mvc.perform(post("/api/v1/hospital-applications").contentType(MediaType.APPLICATION_JSON)

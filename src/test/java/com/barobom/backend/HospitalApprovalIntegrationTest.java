@@ -85,7 +85,7 @@ class HospitalApprovalIntegrationTest {
                 : Map.of("dayOfWeek", day, "closed", false, "openTime", "09:00", "closeTime", "18:30", "breakStart", "13:00", "breakEnd", "14:00"));
         Map<String, Object> input = Map.of("account", Map.of("email", email, "password", PASSWORD, "name", "가상 담당자",
                 "phoneNumber", "01000000000", "agreements", Map.of("termsAgreed", true, "termsVersion", "v1", "privacyAgreed", true, "privacyVersion", "v1")),
-                "hospital", Map.of("name", "가상 신청 병원", "departmentCode", "INTERNAL_MEDICINE", "businessRegistrationNumber", business,
+                "hospital", Map.of("name", "가상 신청 병원", "departmentCode", "INTERNAL_MEDICINE", "latitude", 37.4765, "longitude", 126.9816, "businessRegistrationNumber", business,
                         "address", "가상 기본 주소", "addressDetail", "가상 3층", "phoneNumber", "02-000-0000"),
                 "hospitalInfoAgreement", Map.of("agreed", true, "version", "v1"), "operatingHours", hours);
         byte[] result = mvc.perform(post("/api/v1/hospital-applications").contentType(MediaType.APPLICATION_JSON)
@@ -140,6 +140,9 @@ class HospitalApprovalIntegrationTest {
         assertThat(accounts.findById(application.accountId()).orElseThrow().getHospitalId()).isEqualTo(UUID.fromString(hospitalId));
         assertThat(jdbc.queryForObject("select count(*) from barobom.hospital_operating_hours where hospital_id=?", Long.class, hospitalId)).isEqualTo(7);
         assertThat(jdbc.queryForObject("select address from barobom.hospitals where id=?", String.class, hospitalId)).isEqualTo("가상 기본 주소");
+        // 신청서의 좌표를 실제 병원으로 복사한다.
+        assertThat(jdbc.queryForMap("select latitude,longitude from barobom.hospitals where id=?", hospitalId))
+                .containsEntry("latitude", new java.math.BigDecimal("37.4765000")).containsEntry("longitude", new java.math.BigDecimal("126.9816000"));
         assertThat(jdbc.queryForObject("select count(*) from barobom.hospital_application_hours s join barobom.hospital_operating_hours h on h.day_of_week=s.day_of_week"
                 + " where s.application_id=? and h.hospital_id=? and h.closed=s.closed and h.open_time<=>s.open_time and h.close_time<=>s.close_time"
                 + " and h.break_start<=>s.break_start and h.break_end<=>s.break_end", Long.class, application.id().toString(), hospitalId)).isEqualTo(7);

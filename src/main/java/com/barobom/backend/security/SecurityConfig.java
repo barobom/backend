@@ -72,6 +72,8 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // 2. 병원 권한은 DB의 승인·소속·이용 상태 검사를 통과한 계정에만 부여된다.
                 .authorizeHttpRequests(a -> a
+                    // 가입 전 진료과 선택을 위해 이 경로의 GET만 공개한다.
+                    .requestMatchers(HttpMethod.GET, "/api/v1/departments").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/hospital-applications/policy").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/hospital-applications").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/auth/signup-policy", "/api/v1/system/info", "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/docs/swagger-ui-ko.js", "/contracts/mvp-openapi-draft.json").permitAll()

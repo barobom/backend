@@ -28,7 +28,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
     @Query("select r from Reservation r where r.id = :id")
     Optional<Reservation> findForUpdate(@Param("id") UUID id);
 
-    /** 소속 병원 조건으로 예약을 잠근다. 다른 병원의 예약은 잠그거나 반환하지 않는다. */
+    /** 소속 병원 조건으로 예약을 잠가 조회한다. 다른 병원의 예약은 반환하지 않는다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Reservation r where r.id = :id and r.hospitalId = :hospitalId")
     Optional<Reservation> findForHospitalUpdate(@Param("id") UUID id, @Param("hospitalId") UUID hospitalId);

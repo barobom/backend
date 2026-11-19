@@ -33,7 +33,7 @@ public class HospitalReservationService {
     private final HospitalRepository hospitals;
     private final ReservationRules rules;
 
-    /** 소속 확인·예약·계정·일정·휴무 저장소와 기준 시각을 연결한다. */
+    /** 소속 확인·병원 잠금·예약·계정·일정 저장소와 기준 시각·공통 규칙을 연결한다. */
     public HospitalReservationService(HospitalAccess access, ReservationRepository reservations, UserAccountRepository accounts,
             HospitalOperatingHoursRepository operatingHours, HospitalClosureRepository closures, ReservationSlots slots,
             HospitalRepository hospitals, ReservationRules rules) {

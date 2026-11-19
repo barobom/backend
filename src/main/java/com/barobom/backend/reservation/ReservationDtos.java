@@ -11,7 +11,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
-/** 환자 예약 가능 시간·예약 생성·조회·변경·취소의 입력과 응답이다. 진료 메모와 다른 환자 정보는 포함하지 않는다. */
+/** 환자 예약 입력·응답과 병원에서도 재사용하는 일정 변경·취소 입력이다. 환자 응답에는 진료 메모와 다른 환자 정보를 포함하지 않는다. */
 public final class ReservationDtos {
     /** DTO를 모은 클래스이므로 직접 생성하지 않는다. */
     private ReservationDtos() { }
@@ -55,12 +55,12 @@ public final class ReservationDtos {
         }
     }
 
-    /** 일정 변경 요청이다. expectedVersion이 현재 버전과 다르면 409다. */
+    /** 환자·병원의 공통 일정 변경 입력이다. expectedVersion이 현재 버전과 다르면 409다. */
     @Schema(name = "ReservationReschedule")
     public record Reschedule(@Schema(example = "2026-11-18T10:30:00+09:00") @NotNull OffsetDateTime startsAt,
             @Schema(example = "1") @NotNull @Min(1) Long expectedVersion) { }
 
-    /** 예약 취소 요청이다. */
+    /** 환자·병원의 공통 예약 취소 입력이다. */
     @Schema(name = "ReservationCancel")
     public record Cancel(@Schema(example = "1") @NotNull @Min(1) Long expectedVersion,
             @Schema(nullable = true, maxLength = 200) @Size(max = 200) String reason) {

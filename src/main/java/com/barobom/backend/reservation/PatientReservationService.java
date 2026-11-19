@@ -34,7 +34,7 @@ public class PatientReservationService {
     private final ReservationSlots slots;
     private final ReservationRules rules;
 
-    /** 병원·예약 저장소와 칸 계산 기능을 연결한다. */
+    /** 병원·예약 저장소와 칸 계산·공통 검증 규칙을 연결한다. */
     public PatientReservationService(HospitalRepository hospitals, ReservationRepository reservations, ReservationSlots slots, ReservationRules rules) {
         this.hospitals = hospitals; this.reservations = reservations; this.slots = slots; this.rules = rules;
     }

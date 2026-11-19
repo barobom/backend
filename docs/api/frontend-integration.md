@@ -37,6 +37,8 @@ Swagger 버튼·입력 검증 안내는 한글로 표시한다. API 경로·필�
 | PATCH /api/v1/patient/reservations/{id}/schedule | 환자, startsAt·expectedVersion | 200, 변경된 예약 | 400, 404, 409 SLOT_NOT_AVAILABLE·CONCURRENT_MODIFICATION·INVALID_STATUS_TRANSITION |
 | POST /api/v1/patient/reservations/{id}/cancel | 환자, expectedVersion·reason | 200, 취소된 예약 | 400, 404, 409 CONCURRENT_MODIFICATION·INVALID_STATUS_TRANSITION |
 | GET /api/v1/hospital/reservations | 병원 담당자, date·status(선택) | 200, summary(total·rescheduled·cancelled)·items | 400·401·403·503 |
+| PATCH /api/v1/hospital/reservations/{id}/schedule | 병원 담당자, startsAt·expectedVersion | 200, 변경된 병원 예약 | 400 INVALID_REQUEST·RESERVATION_SLOT_UNAVAILABLE, 404, 409 SLOT_NOT_AVAILABLE·CONCURRENT_MODIFICATION·INVALID_STATUS_TRANSITION |
+| POST /api/v1/hospital/reservations/{id}/cancel | 병원 담당자, expectedVersion·reason(선택) | 200, 취소된 병원 예약(cancelReason 포함) | 400, 404, 409 CONCURRENT_MODIFICATION·INVALID_STATUS_TRANSITION |
 | PATCH /api/v1/hospital/reservations/{id}/status | 병원 담당자, status·expectedVersion·memo(완료 시 필수) | 200, 변경된 예약 | 400, 404 RESERVATION_NOT_FOUND, 409 INVALID_STATUS_TRANSITION·CONCURRENT_MODIFICATION |
 | GET /api/v1/hospital/calendar | 병원 담당자, month(YYYY-MM) | 200, 월 전체 날짜의 reservationCount·cancelledCount·closed | 400·401·403·503 |
 | GET /api/v1/hospital/patients | 병원 담당자, keyword·page·size | 200, 이 병원 환자 목록(마스킹 연락처·예약 수·최근 예약·초진) | 400·401·403·503 |
@@ -207,4 +209,10 @@ CORS는 localhost:3000·localhost:5173을 명시적으로 허용한다. credenti
 
 병원 상세에서 날짜를 고르면 `availability`로 칸을 읽고 `bookable=true`인 칸만 선택하게 한다. 예약 버튼을 누를 때 새 `Idempotency-Key`(예: `crypto.randomUUID()`)를 만들고, 네트워크 재시도에는 같은 키를 다시 쓴다. 409 SLOT_NOT_AVAILABLE이면 가능 시간을 다시 읽는다. 일정 변경·취소는 상세의 `version`을 `expectedVersion`으로 보내고, 409 CONCURRENT_MODIFICATION이면 상세를 다시 읽는다. 시각은 `+09:00` ISO 8601이다. 자세한 규칙은 [예약](../design/reservation.md)을 따른다.
 
-현재 구현 범위는 회원가입·병원 가입 신청·관리자 승인·병원·환자 이용 정지 및 해제·관리자 회원 관리·인증·병원 운영 일정과 임시 휴무·환자 예약이다. 병원 쪽 예약 관리(하루 목록·상태 변경·월간 달력)도 구현했다. 소속 환자 목록·이력도 구현했다. 병원 지도 탐색·병원 상세는 아직 PLANNED다.
+## 병원 예약 상세의 일정 변경·취소
+
+소속 병원의 예약 ID로 위 병원 전용 API를 호출한다. 진료 시작 전 CONFIRMED만 새로 변경·취소하며, 다른 병원의 예약은 404다. 일정 변경은 startsAt·expectedVersion, 취소는 expectedVersion·선택 reason(최대 200자)을 JSON으로 보낸다. 환자와 같은 14일·30분·진료 시간·점심·휴무·중복 규칙을 적용하며 병원·환자·처리자 ID는 본문에 넣지 않는다.
+
+성공 응답은 `HospitalReservation`이며 date·startTime/endTime(HH:mm)·직전 일정·마스킹 연락처·status·cancelReason·최신 version을 사용한다. cancelReason은 기존 병원 목록·상태 변경 응답에도 추가된 nullable 필드다. 환자용 ISO 시각 응답과 구분한다. 성공 후 기존/새 날짜의 목록·달력과 선택 예약을 갱신한다. 이미 취소된 예약은 같은 취소 요청에 기존 기록 그대로 200이며, 오래된 화면의 새 변경은 409 CONCURRENT_MODIFICATION이므로 다시 조회한다. 자세한 예외·동시 처리 규칙은 [예약 안내](../design/reservation.md)를 따른다.
+
+현재 구현 범위는 회원가입·병원 가입 신청·관리자 승인·병원·환자 이용 정지 및 해제·관리자 회원 관리·인증·병원 운영 일정과 임시 휴무·환자 예약이다. 병원 쪽 예약 관리(하루 목록·일정 변경·취소·상태 변경·월간 달력)도 구현했다. 소속 환자 목록·이력도 구현했다. 병원 지도 탐색·병원 상세는 아직 PLANNED다.

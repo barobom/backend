@@ -19,10 +19,19 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
     /** 본인 예약만 조회한다. 다른 환자의 예약은 없는 것과 같게 취급한다. */
     Optional<Reservation> findByIdAndPatientAccountId(UUID id, UUID patientAccountId);
 
+    /** 잠금 순서를 정할 병원 ID만 읽는다. 잠금 전에 읽은 예약 엔티티의 낡은 버전을 재사용하지 않는다. */
+    @Query("select r.hospitalId from Reservation r where r.id = :id and r.patientAccountId = :patientId")
+    Optional<UUID> findHospitalIdOfPatient(@Param("id") UUID id, @Param("patientId") UUID patientId);
+
     /** 상태·일정 변경 전에 예약 행을 잠근다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Reservation r where r.id = :id")
     Optional<Reservation> findForUpdate(@Param("id") UUID id);
+
+    /** 소속 병원 조건으로 예약을 잠가 조회한다. 다른 병원의 예약은 반환하지 않는다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from Reservation r where r.id = :id and r.hospitalId = :hospitalId")
+    Optional<Reservation> findForHospitalUpdate(@Param("id") UUID id, @Param("hospitalId") UUID hospitalId);
 
     /** 같은 환자의 같은 Idempotency-Key 예약을 찾는다. */
     Optional<Reservation> findByPatientAccountIdAndIdempotencyKey(UUID patientAccountId, String idempotencyKey);

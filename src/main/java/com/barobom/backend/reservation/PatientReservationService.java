@@ -3,7 +3,6 @@ package com.barobom.backend.reservation;
 import com.barobom.backend.auth.AuthDtos;
 import com.barobom.backend.auth.Role;
 import com.barobom.backend.common.ApiException;
-import com.barobom.backend.common.TimeConfig;
 import com.barobom.backend.hospital.Hospital;
 import com.barobom.backend.hospital.HospitalRepository;
 import com.barobom.backend.hospital.HospitalStatus;
@@ -33,10 +32,11 @@ public class PatientReservationService {
     private final HospitalRepository hospitals;
     private final ReservationRepository reservations;
     private final ReservationSlots slots;
+    private final ReservationRules rules;
 
-    /** 병원·예약 저장소와 칸 계산 기능을 연결한다. */
-    public PatientReservationService(HospitalRepository hospitals, ReservationRepository reservations, ReservationSlots slots) {
-        this.hospitals = hospitals; this.reservations = reservations; this.slots = slots;
+    /** 병원·예약 저장소와 칸 계산·공통 검증 규칙을 연결한다. */
+    public PatientReservationService(HospitalRepository hospitals, ReservationRepository reservations, ReservationSlots slots, ReservationRules rules) {
+        this.hospitals = hospitals; this.reservations = reservations; this.slots = slots; this.rules = rules;
     }
 
     /** 이용 중인 병원의 날짜별 예약 가능 칸을 계산한다. 결과가 예약 성공을 보장하지는 않는다. */
@@ -64,8 +64,8 @@ public class PatientReservationService {
         replay = replay(caller.id(), key, fingerprint);
         if (replay.isPresent()) return replay.get();
         // 3. 트랜잭션 안에서 칸을 다시 검사한다.
-        LocalDateTime start = seoulSlot(input.startsAt());
-        requireOpen(hospital.getId(), start, null);
+        LocalDateTime start = rules.seoulSlot(input.startsAt());
+        rules.requireOpen(hospital.getId(), start, null);
         // 4. 저장한다. UNIQUE 위반은 잠금 밖 경쟁에 대비한 마지막 방어선이다.
         Instant now = slots.now().toInstant().truncatedTo(ChronoUnit.MICROS);
         var reservation = Reservation.confirm(hospital.getId(), caller.id(), start.toLocalDate(), start.toLocalTime(),
@@ -111,20 +111,18 @@ public class PatientReservationService {
     /** 확정 상태이고 시작 전인 예약을 새 칸으로 옮긴다. 충돌하면 409이며 기존 예약은 그대로 남는다. */
     @Transactional
     public ReservationDtos.Detail reschedule(AuthDtos.Account caller, UUID reservationId, ReservationDtos.Reschedule input) {
-        // 1. 본인 예약인지 확인하고 병원 → 예약 순서로 잠근다. 생성·일정 변경과 같은 잠금 순서다.
+        // 1. 본인 예약의 병원 ID만 읽고 병원 → 예약 순서로 잠근다. 예약 엔티티는 잠금 뒤 최신 값으로 읽는다.
         requirePatient(caller);
-        UUID hospitalId = reservations.findByIdAndPatientAccountId(reservationId, caller.id()).orElseThrow(this::notFound).getHospitalId();
+        UUID hospitalId = reservations.findHospitalIdOfPatient(reservationId, caller.id()).orElseThrow(this::notFound);
         Hospital hospital = activeHospital(hospitals.findForUpdate(hospitalId));
         var reservation = lockOwn(caller, reservationId);
         // 2. 버전과 상태, 시작 전 여부를 확인한다.
-        requireVersion(reservation, input.expectedVersion());
-        requireChangeable(reservation);
+        rules.requireVersion(reservation, input.expectedVersion());
+        rules.requireChangeable(reservation);
         // 3. 새 칸을 생성과 같은 규칙으로 검사한다. 자기 칸은 비어 있는 것으로 본다.
-        LocalDateTime start = seoulSlot(input.startsAt());
-        if (start.toLocalDate().equals(reservation.getReservationDate()) && start.toLocalTime().equals(reservation.getStartTime())) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "현재 예약과 같은 시간입니다.");
-        }
-        requireOpen(hospitalId, start, reservation.getId());
+        LocalDateTime start = rules.seoulSlot(input.startsAt());
+        rules.requireDifferentStart(reservation, start);
+        rules.requireOpen(hospitalId, start, reservation.getId());
         reservation.reschedule(start.toLocalDate(), start.toLocalTime(), start.toLocalTime().plusMinutes(SlotCalculator.SLOT_MINUTES),
                 caller.id(), slots.now().toInstant().truncatedTo(ChronoUnit.MICROS));
         try {
@@ -143,8 +141,8 @@ public class PatientReservationService {
         Hospital hospital = hospitals.findById(reservation.getHospitalId()).orElseThrow();
         // 같은 취소의 재요청은 버전과 관계없이 기존 결과를 반환한다.
         if (reservation.getStatus() == ReservationStatus.CANCELLED) return ReservationDtos.Detail.from(reservation, hospital, today());
-        requireVersion(reservation, input.expectedVersion());
-        requireChangeable(reservation);
+        rules.requireVersion(reservation, input.expectedVersion());
+        rules.requireChangeable(reservation);
         reservation.cancel(caller.id(), input.reason(), slots.now().toInstant().truncatedTo(ChronoUnit.MICROS));
         reservations.saveAndFlush(reservation);
         return ReservationDtos.Detail.from(reservation, hospital, today());
@@ -158,39 +156,6 @@ public class PatientReservationService {
             }
             return ReservationDtos.Detail.from(existing, hospitals.findById(existing.getHospitalId()).orElseThrow(), today());
         });
-    }
-
-    /** 칸이 예약 가능하지 않으면 이유에 맞는 오류를 던진다. */
-    private void requireOpen(UUID hospitalId, LocalDateTime start, UUID excludeReservationId) {
-        var reason = slots.check(hospitalId, start.toLocalDate(), start.toLocalTime(), excludeReservationId);
-        if (reason == SlotCalculator.Reason.OPEN) return;
-        if (reason == SlotCalculator.Reason.FULL) throw slotTaken();
-        throw new ApiException(HttpStatus.BAD_REQUEST, "RESERVATION_SLOT_UNAVAILABLE", "예약할 수 없는 시간입니다: " + reason.name());
-    }
-
-    /** 요청 시각을 Asia/Seoul 칸 시작 시각으로 바꾼다. 초·나노초가 있으면 칸 경계가 아니므로 400이다. */
-    private LocalDateTime seoulSlot(OffsetDateTime startsAt) {
-        LocalDateTime local = startsAt.atZoneSameInstant(TimeConfig.SEOUL).toLocalDateTime();
-        if (local.getSecond() != 0 || local.getNano() != 0) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "RESERVATION_SLOT_UNAVAILABLE", "예약할 수 없는 시간입니다: OUTSIDE_HOURS");
-        }
-        return local;
-    }
-
-    /** 확정 상태이고 아직 시작하지 않은 예약만 바꿀 수 있다. */
-    private void requireChangeable(Reservation reservation) {
-        var now = slots.now();
-        LocalDateTime start = reservation.getReservationDate().atTime(reservation.getStartTime());
-        if (reservation.getStatus() != ReservationStatus.CONFIRMED || !start.isAfter(now.toLocalDateTime())) {
-            throw new ApiException(HttpStatus.CONFLICT, "INVALID_STATUS_TRANSITION", "확정 상태이고 진료 시각 전인 예약만 변경·취소할 수 있습니다.");
-        }
-    }
-
-    /** 화면이 본 버전과 현재 버전이 다르면 409다. */
-    private void requireVersion(Reservation reservation, long expectedVersion) {
-        if (reservation.apiVersion() != expectedVersion) {
-            throw new ApiException(HttpStatus.CONFLICT, "CONCURRENT_MODIFICATION", "예약이 다른 곳에서 변경되었습니다. 다시 조회해 주세요.");
-        }
     }
 
     /** 본인 예약을 잠가 조회한다. 다른 환자의 예약은 존재 여부를 숨기고 404다. */
@@ -212,12 +177,7 @@ public class PatientReservationService {
         if (message.contains("uk_reservations_idempotency")) {
             return new ApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED", "같은 Idempotency-Key의 요청이 처리 중입니다. 잠시 후 다시 조회해 주세요.");
         }
-        return slotTaken();
-    }
-
-    /** 같은 칸에 활성 예약이 이미 있을 때의 오류다. */
-    private ApiException slotTaken() {
-        return new ApiException(HttpStatus.CONFLICT, "SLOT_NOT_AVAILABLE", "이미 예약된 시간입니다. 다른 시간을 선택해 주세요.");
+        return rules.slotTaken();
     }
 
     /** 없거나 본인 예약이 아닐 때의 오류다. */

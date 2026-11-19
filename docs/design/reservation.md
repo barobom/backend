@@ -1,6 +1,6 @@
 # 예약
 
-환자가 병원의 날짜별 예약 가능 칸을 보고 30분 칸 하나를 예약·일정 변경·취소한다. 예약자는 인증된 PATIENT 계정이며 요청으로 받지 않는다. 병원 담당자는 소속 병원의 하루 목록·월간 달력을 보고 내원·진료 완료·미내원을 처리한다.
+환자가 병원의 날짜별 예약 가능 칸을 보고 30분 칸 하나를 예약·일정 변경·취소한다. 예약자는 인증된 PATIENT 계정이며 요청으로 받지 않는다. 병원 담당자는 소속 병원의 예약 일정 변경·취소, 하루 목록·월간 달력, 내원·진료 완료·미내원을 관리한다.
 
 ## API
 
@@ -12,8 +12,9 @@
 | GET /api/v1/patient/reservations/{id} | 내 예약 상세 | 200 |
 | PATCH /api/v1/patient/reservations/{id}/schedule | 일정 변경 (`expectedVersion`) | 200 |
 | POST /api/v1/patient/reservations/{id}/cancel | 취소 (`expectedVersion`) | 200 |
-
 | GET /api/v1/hospital/reservations?date=&status= | 병원: 하루 예약(시간순)과 summary | 200 |
+| PATCH /api/v1/hospital/reservations/{id}/schedule | 병원: 소속 예약 일정 변경 (`startsAt`, `expectedVersion`) | 200 |
+| POST /api/v1/hospital/reservations/{id}/cancel | 병원: 소속 예약 취소 (`expectedVersion`, 선택 `reason`) | 200 |
 | PATCH /api/v1/hospital/reservations/{id}/status | 병원: 내원·진료 완료·미내원 (`expectedVersion`, 완료 시 `memo`) | 200 |
 | GET /api/v1/hospital/calendar?month=YYYY-MM | 병원: 월 전체 날짜별 건수·휴무 | 200 |
 
@@ -22,9 +23,24 @@
 ## 병원 화면
 
 - 하루 목록은 시간순이며 취소된 예약도 포함한다. `summary.total`은 취소가 아닌 건수, `rescheduled`는 그중 일정을 변경한 건수, `cancelled`는 그날 취소된 건수다. `status` 필터는 목록만 거르고 summary는 그대로다.
-- 항목: 시작·종료(HH:mm), 30분, 환자 ID·이름, 마스킹 연락처(`010-****-0000`), `isFirstVisit`, 상태, 직전 날짜·시각, 증상, 진료 메모, version. `isFirstVisit`은 이 병원에서 이 예약 전에 `COMPLETED`된 예약이 없으면 true다.
+- 항목: 시작·종료(HH:mm), 30분, 환자 ID·이름, 마스킹 연락처(`010-****-0000`), `isFirstVisit`, 상태, 직전 날짜·시각, 증상, 진료 메모, cancelReason, version. `isFirstVisit`은 이 병원에서 이 예약 전에 `COMPLETED`된 예약이 없으면 true다.
 - 달력은 `GROUP BY reservation_date` 한 번으로 취소 제외 건수와 취소 건수를 구하고, 정기 휴무 요일·임시 휴무 날짜는 `closed=true`다.
-- 병원 쪽 예약 취소는 제공하지 않는다.
+- 병원의 일정 변경·취소는 아래 전용 API를 사용한다. 진료 상태 API에 CANCELLED를 보내면 기존처럼 409다.
+
+## 병원의 예약 일정 변경·취소
+
+승인·소속이 확인된 ACTIVE 병원 담당자만 자기 병원의 예약을 처리한다. 요청은 예약 UUID와 본문만 받으며 hospitalId·patientId·처리자·처리 시각은 입력받지 않는다. 다른 병원의 예약과 없는 예약은 모두 404 RESERVATION_NOT_FOUND다. 소속 조건을 DB 잠금 조회에 포함해 다른 병원 예약을 반환하지 않는다.
+
+- 일정 변경: `PATCH /api/v1/hospital/reservations/{reservationId}/schedule`, 본문은 `startsAt`, `expectedVersion`이다.
+- 취소: `POST /api/v1/hospital/reservations/{reservationId}/cancel`, 본문은 `expectedVersion`, 선택 `reason`이다. 사유는 최대 200자이며 공백을 제거하고 빈 값은 null로 바꾼다.
+- 두 기능 모두 진료 시작 전 CONFIRMED만 처리한다. CHECKED_IN·COMPLETED·NO_SHOW와 시작한 예약은 409 INVALID_STATUS_TRANSITION이다. 이미 CANCELLED인 예약의 취소 재요청은 유효한 입력 형식이면 최초 처리자·사유·시각·버전을 유지하고 200을 반환한다.
+- 일정 변경은 환자와 같은 14일·30분·진료 시간·점심·정기/임시 휴무·중복 규칙으로 검사한다. 현재와 같은 시각은 400 INVALID_REQUEST, 이미 예약된 칸은 409 SLOT_NOT_AVAILABLE이다.
+- 두 요청의 성공 응답은 기존 병원 예약 모델 `HospitalReservation`이다. `date`, `startTime`·`endTime`(HH:mm), 직전 일정, 마스킹 연락처, status, cancelReason, 최신 version을 포함한다. 환자용 응답과 혼동하지 않는다.
+- 입력 모양이 같으므로 Swagger에서 환자와 `ReservationReschedule`·`ReservationCancel` 요청 모델을 공유한다. 병원 ID·환자 ID를 추가하지 않는다. 실제 실행 계약은 `/v3/api-docs`가 기준이다.
+
+변경은 같은 예약 ID에 직전 날짜·시각과 담당자 계정·시각을 기록한다. 취소도 예약을 삭제하지 않고 담당자 계정·시각·사유를 기록하며 칸을 비운다. 기존 환자·병원·증상·진료 메모는 유지한다. 새 테이블·컬럼은 만들지 않고 V7의 기존 변경·취소 기록을 사용한다.
+
+프론트는 조회한 version을 expectedVersion으로 보낸다. 성공하면 예약 항목·날짜별 목록·달력을 다시 읽고, 날짜를 옮겼다면 기존 날짜와 새 날짜 모두 갱신한다. 환자 본인 조회에도 같은 변경 결과가 보인다. 409 CONCURRENT_MODIFICATION이면 최신 데이터를 읽어 안내하고 이전 버전의 요청을 자동 반복하지 않는다.
 
 ## 소속 환자
 
@@ -53,14 +69,14 @@ DB·시계에 의존하지 않는 순수 클래스이며 단위 테스트를 여
 
 `CONFIRMED`, `CHECKED_IN`, `COMPLETED`, `CANCELLED`, `NO_SHOW` (draft enum).
 
-- 환자는 `CONFIRMED`이고 진료 시각 전인 예약만 일정 변경·취소한다. 그 외는 409 `INVALID_STATUS_TRANSITION`이다.
+- 환자와 병원 담당자는 `CONFIRMED`이고 진료 시각 전인 예약만 일정 변경·취소한다. 그 외는 409 `INVALID_STATUS_TRANSITION`이다.
 - 이미 `CANCELLED`인 예약을 다시 취소하면 기존 기록을 유지하고 200을 반환한다. 취소된 예약은 삭제하지 않는다.
-- 병원 쪽 전이: `CONFIRMED → CHECKED_IN → COMPLETED`, `NO_SHOW`는 진료 시각이 지난 `CONFIRMED`에서만. 진료 완료에는 메모가 필수이고 그 외 전이에는 메모를 받지 않는다. 같은 상태 재요청은 기존 기록 그대로 200, 그 외 전이(확정·취소로 되돌리기 포함)는 409 `INVALID_STATUS_TRANSITION`이다. 상태 변경은 예약 행을 잠그고 `expectedVersion`을 확인한다.
+- 병원 진료 상태 API의 전이: `CONFIRMED → CHECKED_IN → COMPLETED`, `NO_SHOW`는 진료 시각이 지난 `CONFIRMED`에서만. 진료 완료에는 메모가 필수이고 그 외 전이에는 메모를 받지 않는다. 같은 상태 재요청은 기존 기록 그대로 200, 그 외 전이(확정·취소 요청 포함)는 409 `INVALID_STATUS_TRANSITION`이다. 취소는 위 전용 API로 처리한다. 진료 상태 변경은 예약 행을 잠그고 `expectedVersion`을 확인한다.
 
 ## 동시성
 
 1. **Idempotency-Key**: 같은 환자·같은 키의 예약이 있으면 요청 본문(병원·시작 순간·증상)의 SHA-256을 비교해 같으면 기존 예약을 201로 반환하고 다르면 409 `IDEMPOTENCY_KEY_REUSED`다. 키는 `UNIQUE(patient_account_id, idempotency_key)`로 영구 보관한다.
-2. **병원 행 잠금**: 예약 생성·일정 변경과 병원의 운영 일정 변경·임시 휴무 추가는 모두 병원 행을 `PESSIMISTIC_WRITE`로 먼저 잠근다. 잠금 순서는 항상 병원 → 예약이다. 잠금 뒤 같은 키를 다시 확인하고, 칸을 다시 검사한다.
+2. **병원 행 잠금**: 예약 생성·환자/병원 일정 변경·병원 취소와 운영 일정 변경·임시 휴무 추가는 병원 행을 `PESSIMISTIC_WRITE`로 먼저 잠근다. 이 작업들의 잠금 순서는 병원 → 예약이다. 잠금 뒤 칸을 다시 검사하며 병원 관리 요청은 현재 이용 정지 여부도 재확인한다. 환자 일정 변경은 병원 ID만 먼저 읽고 예약 엔티티는 잠금 뒤 조회해 이전 버전을 재사용하지 않는다. 환자 취소·진료 상태 변경은 예약 행 잠금과 버전으로 충돌을 확인한다.
 3. **UNIQUE(active_slot, reservation_date, start_time)**: `active_slot`은 취소되지 않은 예약만 병원 ID를 갖는 생성 컬럼이다. 같은 칸의 활성 예약은 1건뿐이며 취소된 예약은 제약에서 빠진다. 위반은 409 `SLOT_NOT_AVAILABLE`로 바꾼다.
 4. **버전**: 일정 변경·취소는 `expectedVersion`을 받는다. API 버전은 1부터 시작한다(DB `@Version` 값 + 1). 다르면 409 `CONCURRENT_MODIFICATION`이다.
 
@@ -85,7 +101,7 @@ DB·시계에 의존하지 않는 순수 클래스이며 단위 테스트를 여
 | 400 INVALID_REQUEST | 형식 오류, Idempotency-Key 누락·형식, 같은 시간으로 변경, period·page·size 오류 |
 | 400 RESERVATION_SLOT_UNAVAILABLE | 휴무·점심·진료 시간 밖·칸 경계 아님·지난 시각·14일 밖 |
 | 404 HOSPITAL_NOT_FOUND | 없거나 이용 정지된 병원 |
-| 404 RESERVATION_NOT_FOUND | 없거나 본인 예약이 아님 |
+| 404 RESERVATION_NOT_FOUND | 없거나 본인/소속 병원의 예약이 아님 |
 | 409 SLOT_NOT_AVAILABLE | 같은 칸에 활성 예약이 있음 |
 | 409 CONCURRENT_MODIFICATION | expectedVersion 불일치 |
 | 409 INVALID_STATUS_TRANSITION | 확정이 아니거나 진료 시각이 지난 예약의 변경·취소 |

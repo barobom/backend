@@ -172,6 +172,39 @@ class HospitalRegistrationIntegrationTest {
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("HOSPITAL_APPROVAL_REQUIRED"));
     }
 
+    /** 확정한 10개 코드가 가입 API에서 허용되고 DB·조회 응답에는 같은 문자열로 남는지 확인한다. */
+    @ParameterizedTest
+    @ValueSource(strings = {"INTERNAL_MEDICINE", "PEDIATRICS", "ENT", "DERMATOLOGY", "ORTHOPEDICS",
+            "FAMILY_MEDICINE", "OPHTHALMOLOGY", "DENTISTRY", "NEUROLOGY", "UROLOGY"})
+    void acceptsAgreedDepartmentCodes(String code) throws Exception {
+        // 1. 정상 가입 요청의 진료과만 바꿔 실제 가입 API로 접수한다.
+        String email = email(); Map<String, Object> input = submission(email);
+        object(input, "hospital").put("departmentCode", code);
+        byte[] response = submit(input).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.hospital.departmentCode").value(code))
+                .andReturn().getResponse().getContentAsByteArray();
+        // 2. enum 순서가 아니라 코드 문자열을 저장하고 본인 조회에서도 같은 값을 반환한다.
+        String id = json.readTree(response).path("id").asText();
+        assertThat(jdbc.queryForObject("select department_code from barobom.hospital_signup_applications where id=?", String.class, id))
+                .isEqualTo(code);
+        mvc.perform(get(PATH + "/me").header("Authorization", "Bearer " + login(email)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.hospital.departmentCode").value(code));
+    }
+
+    /** 목록 밖 코드·누락·숫자 enum 순서 등의 잘못된 가입 입력이다. */
+    static Stream<Arguments> invalidDepartmentCodes() {
+        return Stream.of(Arguments.of((Object) null), Arguments.of(""), Arguments.of(" "), Arguments.of("CARDIOLOGY"),
+                Arguments.of("internal_medicine"), Arguments.of(0), Arguments.of("0"), Arguments.of(true));
+    }
+
+    /** 허용되지 않은 진료과는 400으로 거절하고 계정을 만들지 않는다. */
+    @ParameterizedTest @MethodSource("invalidDepartmentCodes")
+    void rejectsUnsupportedDepartmentCodes(Object value) throws Exception {
+        String email = email(); Map<String, Object> input = submission(email);
+        object(input, "hospital").put("departmentCode", value);
+        rejects(email, input, "INVALID_REQUEST");
+    }
+
     /** 대표 전화에 지역번호·휴대전화·0507 번호의 허용 형식이 적용되는지 확인한다. */
     @ParameterizedTest
     @ValueSource(strings = {"020000000", "031-000-0000", "010-0000-0000", "0507-0000-0000"})
@@ -453,6 +486,26 @@ class HospitalRegistrationIntegrationTest {
         }
         // 3. HTTP 인증 이후 호출되는 실제 조회 서비스가 이전 소속을 그대로 반환하지 않는지 확인한다.
         assertThat(registrations.own(earlier).hospitalId()).isNull();
+    }
+
+    /** 신규 가입의 진료과 제한과 기존 조회 응답의 문자열 계약을 문서에서도 분리한다. */
+    @Test void documentsDepartmentEnumOnlyForSignup() throws Exception {
+        var document = json.readTree(mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray());
+        var schemas = document.path("components").path("schemas");
+        assertThat(schemas.path("Submit").path("properties").path("hospital").path("$ref").asText())
+                .isEqualTo("#/components/schemas/HospitalSignupInput");
+        var signup = schemas.path("HospitalSignupInput");
+        assertThat(signup.path("required")).anyMatch(value -> value.asText().equals("departmentCode"));
+        JsonNode code = signup.path("properties").path("departmentCode");
+        if (code.has("$ref")) code = document.at(code.path("$ref").asText().substring(1));
+        List<String> allowed = new ArrayList<>();
+        code.path("enum").forEach(value -> allowed.add(value.asText()));
+        assertThat(allowed).containsExactlyInAnyOrder("INTERNAL_MEDICINE", "PEDIATRICS", "ENT", "DERMATOLOGY", "ORTHOPEDICS",
+                "FAMILY_MEDICINE", "OPHTHALMOLOGY", "DENTISTRY", "NEUROLOGY", "UROLOGY");
+        var historical = schemas.path("HospitalInput").path("properties").path("departmentCode");
+        assertThat(historical.path("type").asText()).isEqualTo("string");
+        assertThat(historical.has("enum")).isFalse();
     }
 
     /** 공개 동의 조회와 실행 Swagger에서 병원 신청·본인 조회 계약을 확인한다. */

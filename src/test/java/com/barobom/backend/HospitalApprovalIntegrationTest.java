@@ -115,6 +115,24 @@ class HospitalApprovalIntegrationTest {
         assertThat(jdbc.queryForObject("select count(*) from barobom.hospitals where business_registration_number=?", Long.class, application.business())).isZero();
     }
 
+    /** enum 도입 전 저장된 다른 진료과 코드도 본인·관리자 조회와 승인에서 유지한다. */
+    @Test void preservesHistoricalDepartmentCodeDuringReadAndApproval() throws Exception {
+        // 1. 정상 신청을 만든 뒤 과거에 허용됐던 코드가 저장된 상황을 임시 DB에 준비한다.
+        Application application = application();
+        jdbc.update("update barobom.hospital_signup_applications set department_code='LEGACY_SPECIALTY' where id=?", application.id().toString());
+        String adminToken = login(account(Role.SYSTEM_ADMIN).email());
+        String applicantToken = login(application.email());
+        // 2. 두 조회 API는 저장된 원래 코드를 그대로 반환한다.
+        mvc.perform(get(PATH + "/" + application.id()).header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.hospital.departmentCode").value("LEGACY_SPECIALTY"));
+        mvc.perform(get("/api/v1/hospital-applications/me").header("Authorization", "Bearer " + applicantToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.hospital.departmentCode").value("LEGACY_SPECIALTY"));
+        // 3. 이미 접수된 신청의 승인은 그대로 가능하고 실제 병원에도 원래 문자열을 복사한다.
+        approve(application, adminToken).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select h.department_code from barobom.hospitals h join barobom.hospital_signup_applications a"
+                + " on a.approved_hospital_id=h.id where a.id=?", String.class, application.id().toString())).isEqualTo("LEGACY_SPECIALTY");
+    }
+
     /** 신청 목록의 본인 항목과 마스킹된 상세·서버 검토자·승인 후 기존 토큰 접근을 확인한다. */
     @Test void approvesApplicationAndConnectsHospitalWithExistingApplicantToken() throws Exception {
         // 1. 실제 신청·로그인으로 승인 대기 담당자와 관리자 토큰을 준비한다.

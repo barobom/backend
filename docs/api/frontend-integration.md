@@ -9,6 +9,7 @@ Swagger 버튼·입력 검증 안내는 한글로 표시한다. API 경로·필�
 | 메서드·경로 | 요청 | 성공 응답 | 주요 오류 |
 |---|---|---|---|
 | GET /api/v1/system/info | 인증 없음 | 200, service·version | 500 |
+| GET /api/v1/departments | 인증 없음, 본문·페이지 조건 없음 | 200, 진료과 10개의 code·name 배열 | 500 |
 | GET /api/v1/auth/signup-policy | 인증 없음 | 200, termsVersion·privacyVersion | 500 |
 | POST /api/v1/auth/signup | email·password·name·phoneNumber·agreements JSON | 201, 계정 정보·phoneNumber·role·accountStatus·hospitalId·approvalStatus·hospitalStatus | 400 INVALID_REQUEST / AGREEMENT_VERSION_MISMATCH, 409 EMAIL_EXISTS |
 | POST /api/v1/auth/login | email·password JSON | 200, accessToken·tokenType·expiresIn·role·accountStatus·approvalStatus·hospitalId·hospitalStatus | 400 INVALID_REQUEST, 401 INVALID_CREDENTIALS |
@@ -98,7 +99,26 @@ Swagger 버튼·입력 검증 안내는 한글로 표시한다. API 경로·필�
 
 병원 주소를 카카오 주소 검색으로 고르면 같은 결과의 `y`를 `hospital.latitude`, `x`를 `hospital.longitude`에 숫자로 넣어 보낸다. 카카오는 문자열로 주므로 숫자로 바꾼다. 좌표가 없거나 범위를 벗어나면 400 INVALID_REQUEST다.
 
-`hospital.departmentCode`는 [가입 허용 진료과 10개](../design/hospital-registration.md#가입-시-허용하는-진료과) 중 코드 문자열을 보낸다. 새 가입의 Swagger 모델 `HospitalSignupInput`에서 허용 목록을 확인할 수 있다. 목록 밖 코드·소문자·숫자·누락은 400 INVALID_REQUEST다. 기존 조회 응답 `HospitalInput`은 예전 진료과 코드가 저장돼 있으면 원래 문자열을 반환한다.
+진료과 선택 목록은 로그인 없이 `GET /api/v1/departments`로 조회한다. 요청 본문과 검색·페이지 조건은 없고 `code`·`name` 두 필드의 배열을 enum 선언 순서대로 반환한다. Swagger의 `department-controller` → ‘진료과 목록 조회’에서 확인할 수 있다.
+
+```json
+[
+  { "code": "INTERNAL_MEDICINE", "name": "내과" },
+  { "code": "PEDIATRICS", "name": "소아청소년과" },
+  { "code": "ENT", "name": "이비인후과" },
+  { "code": "DERMATOLOGY", "name": "피부과" },
+  { "code": "ORTHOPEDICS", "name": "정형외과" },
+  { "code": "FAMILY_MEDICINE", "name": "가정의학과" },
+  { "code": "OPHTHALMOLOGY", "name": "안과" },
+  { "code": "DENTISTRY", "name": "치과" },
+  { "code": "NEUROLOGY", "name": "신경과" },
+  { "code": "UROLOGY", "name": "비뇨의학과" }
+]
+```
+
+`name`은 화면에 표시하고 선택한 `code` 문자열을 가입 요청의 `hospital.departmentCode`에 보낸다. 목록 조회와 가입 검증은 같은 `DepartmentCode` enum을 사용하므로 프론트에 진료과 목록을 따로 고정하지 않아도 된다. 이 조회는 DB를 읽거나 변경하지 않는다.
+
+새 가입의 Swagger 모델 `HospitalSignupInput`에서도 [허용된 10개 코드](../design/hospital-registration.md#가입-시-허용하는-진료과)를 확인할 수 있다. 목록 밖 코드·소문자·숫자·누락은 400 INVALID_REQUEST다. 기존 조회 응답 `HospitalInput`은 예전 진료과 코드가 저장돼 있으면 원래 문자열을 반환한다.
 
 신청 성공 후 공통 로그인으로 받은 `role=HOSPITAL_ADMIN`, `approvalStatus=PENDING`을 보고 승인 대기 화면으로 이동한다. 승인 대기·반려 상태에도 `/api/v1/hospital-applications/me`는 가능하지만 `/api/v1/hospital/**`는 403이다. 본인 조회에 신청 ID나 계정 ID를 보내지 않는다. 반려 후 수정·재신청, 승인 결과 메일 발송은 이번 범위가 아니다.
 

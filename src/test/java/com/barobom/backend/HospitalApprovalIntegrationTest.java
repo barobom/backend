@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.Hidden;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -49,7 +50,7 @@ class HospitalApprovalIntegrationTest {
     @Autowired UserAccountRepository accounts;
     @Autowired PasswordEncoder passwords;
     @Autowired HospitalApprovalService approvals;
-    // 두 롤백 실험에서만 저장 호출을 실패시키며 그 외에는 실제 Repository를 사용한다.
+    // 롤백 실험에서만 저장 호출을 실패시키며 그 외에는 실제 Repository를 사용한다.
     @MockitoSpyBean HospitalSignupApplicationRepository applications;
     @MockitoSpyBean HospitalOperatingHoursRepository operatingHours;
 
@@ -103,6 +104,16 @@ class HospitalApprovalIntegrationTest {
     private org.springframework.test.web.servlet.ResultActions reject(Application application, String token, String reason) throws Exception {
         return mvc.perform(post(PATH + "/" + application.id() + "/reject").header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("rejectionReason", reason))));
+    }
+
+    /** 본문 없이 관리자 반려 취소 API를 호출한다. */
+    private org.springframework.test.web.servlet.ResultActions cancelRejection(Application application, String token) throws Exception {
+        return mvc.perform(post(PATH + "/" + application.id() + "/cancel-rejection").header("Authorization", "Bearer " + token));
+    }
+
+    /** 신청 행 전체를 읽어 취소·실패 전후의 보존 여부를 비교한다. */
+    private Map<String, Object> applicationRow(Application application) {
+        return jdbc.queryForMap("select * from barobom.hospital_signup_applications where id=?", application.id().toString());
     }
 
     /** 거절·롤백 뒤 실제 병원과 소속·심사 결과가 생기지 않았는지 확인한다. */
@@ -195,6 +206,146 @@ class HospitalApprovalIntegrationTest {
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("HOSPITAL_APPROVAL_REQUIRED"));
     }
 
+    /** 반려 취소는 심사 결과만 비우고 신청 정보·일정·기존 토큰·상태별 건수를 유지한다. */
+    @Test void cancelsRejectionAndPreservesOriginalApplication() throws Exception {
+        // 1. 실제 가입·반려 API로 대상과 로그인 토큰을 준비한다.
+        Application application = application(); String token = login(account(Role.SYSTEM_ADMIN).email());
+        String applicantToken = login(application.email());
+        reject(application, token, "가상 반려 사유").andExpect(status().isOk());
+        Map<String, Object> original = applicationRow(application);
+        var hours = jdbc.queryForList("select * from barobom.hospital_application_hours where application_id=? order by day_of_week", application.id().toString());
+        long pendingBefore = applications.countByStatus(HospitalApplicationStatus.PENDING);
+        long rejectedBefore = applications.countByStatus(HospitalApplicationStatus.REJECTED);
+        long approvedBefore = applications.countByStatus(HospitalApplicationStatus.APPROVED);
+        // 2. 본문 없이 취소하고 전용 응답에 신청 ID와 대기 상태만 있는지 확인한다.
+        byte[] response = cancelRejection(application, token).andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(application.id().toString())).andExpect(jsonPath("$.status").value("PENDING"))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(json.readTree(response).size()).isEqualTo(2);
+        assertPendingWithoutHospital(application);
+        Map<String, Object> after = applicationRow(application);
+        for (String field : List.of("status", "rejection_reason", "reviewed_by", "reviewed_at", "updated_at")) {
+            original.remove(field); after.remove(field);
+        }
+        assertThat(after).isEqualTo(original);
+        assertThat(jdbc.queryForList("select * from barobom.hospital_application_hours where application_id=? order by day_of_week", application.id().toString())).isEqualTo(hours);
+        assertThat(accounts.findById(application.accountId()).orElseThrow().getRole()).isEqualTo(Role.HOSPITAL_ADMIN);
+        // 3. 관리자·본인 조회와 기존 토큰에서 대기 상태와 비워진 심사 결과를 바로 확인한다.
+        for (String path : List.of(PATH + "/" + application.id(), "/api/v1/hospital-applications/me")) {
+            mvc.perform(get(path).header("Authorization", "Bearer " + (path.equals("/api/v1/hospital-applications/me") ? applicantToken : token)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PENDING"))
+                    .andExpect(jsonPath("$.reviewedAt").isEmpty()).andExpect(jsonPath("$.rejectionReason").isEmpty());
+        }
+        mvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + applicantToken)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.approvalStatus").value("PENDING")).andExpect(jsonPath("$.hospitalId").isEmpty());
+        mvc.perform(get("/api/v1/hospital/" + UUID.randomUUID() + "/approval-scope-check").header("Authorization", "Bearer " + applicantToken))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("HOSPITAL_APPROVAL_REQUIRED"));
+        // 4. 취소한 한 건만 대기로 이동하고 승인 완료 건수는 그대로인지 확인한다.
+        mvc.perform(get(PATH + "/summary").header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.pendingCount").value(pendingBefore + 1)).andExpect(jsonPath("$.rejectedCount").value(rejectedBefore - 1))
+                .andExpect(jsonPath("$.approvedCount").value(approvedBefore));
+    }
+
+    /** 취소한 같은 신청을 다시 승인하거나 반려할 수 있는지 실제 API로 확인한다. */
+    @ParameterizedTest @ValueSource(strings = {"approve", "reject"})
+    void reviewsApplicationAgainAfterRejectionCancellation(String action) throws Exception {
+        Application application = application(); String token = login(account(Role.SYSTEM_ADMIN).email());
+        reject(application, token, "이전 반려 사유").andExpect(status().isOk());
+        cancelRejection(application, token).andExpect(status().isOk());
+        if (action.equals("approve")) {
+            approve(application, token).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"))
+                    .andExpect(jsonPath("$.approvedHospitalId").isNotEmpty()).andExpect(jsonPath("$.rejectionReason").isEmpty());
+            var reviewed = applications.findById(application.id()).orElseThrow();
+            assertThat(accounts.findById(application.accountId()).orElseThrow().getHospitalId()).isEqualTo(reviewed.getApprovedHospitalId());
+            assertThat(jdbc.queryForObject("select count(*) from barobom.hospital_operating_hours where hospital_id=?", Long.class, reviewed.getApprovedHospitalId().toString())).isEqualTo(7);
+        } else {
+            reject(application, token, "다시 확인한 반려 사유").andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("REJECTED")).andExpect(jsonPath("$.rejectionReason").value("다시 확인한 반려 사유"));
+            assertThat(accounts.findById(application.accountId()).orElseThrow().getHospitalId()).isNull();
+        }
+        assertThat(jdbc.queryForObject("select count(*) from barobom.hospitals where business_registration_number=?", Long.class, application.business()))
+                .isEqualTo(action.equals("approve") ? 1L : 0L);
+    }
+
+    /** 대기·승인 완료 신청은 반려 취소하지 않고 기존 심사 결과를 보존한다. */
+    @ParameterizedTest @ValueSource(strings = {"PENDING", "APPROVED"})
+    void doesNotCancelRejectionForOtherStatuses(String initialStatus) throws Exception {
+        Application application = application(); String token = login(account(Role.SYSTEM_ADMIN).email());
+        if (initialStatus.equals("APPROVED")) approve(application, token).andExpect(status().isOk());
+        Map<String, Object> before = applicationRow(application);
+        cancelRejection(application, token).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("APPLICATION_NOT_REJECTED"));
+        assertThat(applicationRow(application)).isEqualTo(before);
+    }
+
+    /** 반려 취소가 실제 DB에 반영된 직후 실패해도 이전 반려 결과 전체가 복구되는지 확인한다. */
+    @Test void rollsBackCancellationAfterDatabaseFlush() throws Exception {
+        Application application = application(); String token = login(account(Role.SYSTEM_ADMIN).email());
+        reject(application, token, "유지할 반려 사유").andExpect(status().isOk());
+        Map<String, Object> before = applicationRow(application); AtomicBoolean flushed = new AtomicBoolean();
+        try {
+            // 1. 변경된 상태를 실제 MySQL에 쓴 다음 제어된 저장 예외를 발생시킨다.
+            doAnswer(invocation -> {
+                applications.flush();
+                assertThat(jdbc.queryForObject("select status from barobom.hospital_signup_applications where id=?", String.class, application.id().toString())).isEqualTo("PENDING");
+                flushed.set(true);
+                throw new DataIntegrityViolationException("controlled cancellation storage failure");
+            }).when(applications).saveAndFlush(any(HospitalSignupApplication.class));
+            cancelRejection(application, token).andExpect(status().isInternalServerError()).andExpect(jsonPath("$.code").value("INTERNAL_ERROR"));
+            // 2. 트랜잭션 종료 뒤 사유·처리자·처리일을 포함한 원래 행과 같은지 확인한다.
+            assertThat(flushed.get()).isTrue();
+            assertThat(applicationRow(application)).isEqualTo(before);
+        } finally { reset(applications); }
+    }
+
+    /** 동시에 같은 반려를 취소하면 한 요청만 성공하고 다른 요청은 최신 상태 충돌을 받는다. */
+    @Test void serializesConcurrentRejectionCancellations() throws Exception {
+        Application application = application();
+        List<String> tokens = List.of(login(account(Role.SYSTEM_ADMIN).email()), login(account(Role.SYSTEM_ADMIN).email()));
+        reject(application, tokens.get(0), "가상 반려 사유").andExpect(status().isOk());
+        var results = competing(application, application, tokens, List.of("cancel-rejection", "cancel-rejection"));
+        assertThat(results.stream().map(value -> value.path("httpStatus").asInt()).toList()).containsExactlyInAnyOrder(200, 409);
+        assertThat(results.stream().filter(value -> value.path("httpStatus").asInt() == 409).findFirst().orElseThrow().path("code").asText())
+                .isEqualTo("APPLICATION_NOT_REJECTED");
+        assertPendingWithoutHospital(application);
+    }
+
+    /** 취소와 재심사가 겹쳐도 잠금 순서에 맞는 최종 결과와 병원 연결만 저장한다. */
+    @ParameterizedTest @ValueSource(strings = {"approve", "reject"})
+    void serializesCancellationAndReview(String action) throws Exception {
+        Application application = application();
+        List<String> tokens = List.of(login(account(Role.SYSTEM_ADMIN).email()), login(account(Role.SYSTEM_ADMIN).email()));
+        reject(application, tokens.get(0), "처음 반려 사유").andExpect(status().isOk());
+        var results = competing(application, application, tokens, List.of("cancel-rejection", action));
+        assertThat(results.get(0).path("httpStatus").asInt()).isEqualTo(200);
+        int reviewStatus = results.get(1).path("httpStatus").asInt();
+        assertThat(reviewStatus).isIn(200, 409);
+        var value = applications.findById(application.id()).orElseThrow();
+        if (reviewStatus == 409) {
+            assertThat(results.get(1).path("code").asText()).isEqualTo("APPLICATION_ALREADY_REVIEWED");
+            assertPendingWithoutHospital(application);
+        } else {
+            assertThat(value.getStatus()).isEqualTo(action.equals("approve") ? HospitalApplicationStatus.APPROVED : HospitalApplicationStatus.REJECTED);
+            assertThat(value.getReviewedBy()).isNotNull(); assertThat(value.getReviewedAt()).isNotNull();
+            if (action.equals("reject")) assertThat(value.getRejectionReason()).isEqualTo("가상 동시 반려");
+        }
+        boolean approved = value.getStatus() == HospitalApplicationStatus.APPROVED;
+        assertThat(accounts.findById(application.accountId()).orElseThrow().getHospitalId()).isEqualTo(value.getApprovedHospitalId());
+        assertThat(jdbc.queryForObject("select count(*) from barobom.hospitals where business_registration_number=?", Long.class, application.business())).isEqualTo(approved ? 1L : 0L);
+    }
+
+    /** 로그인 당시 관리자였어도 현재 역할이 취소됐다면 직접 서비스 호출도 거절한다. */
+    @Test void rejectsCancellationByRevokedReviewer() throws Exception {
+        Application application = application(); Account admin = account(Role.SYSTEM_ADMIN); String token = login(admin.email());
+        reject(application, token, "유지할 반려 사유").andExpect(status().isOk());
+        Map<String, Object> before = applicationRow(application);
+        AuthDtos.Account earlier = AuthDtos.Account.from(accounts.findById(admin.id()).orElseThrow(), null, null, null);
+        jdbc.update("update barobom.user_accounts set role='PATIENT' where id=?", admin.id().toString());
+        cancelRejection(application, token).andExpect(status().isForbidden());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> approvals.cancelRejection(earlier, application.id()))
+                .isInstanceOfSatisfying(com.barobom.backend.common.ApiException.class, failure -> assertThat(failure.code()).isEqualTo("ACCESS_DENIED"));
+        assertThat(applicationRow(application)).isEqualTo(before);
+    }
+
     /** 상태별 건수와 필터·페이지 크기·최신순·목록 연락처 제외를 확인한다. */
     @Test void listsStatusPagesAndCountsAllStatuses() throws Exception {
         String token = login(account(Role.SYSTEM_ADMIN).email());
@@ -226,7 +377,7 @@ class HospitalApprovalIntegrationTest {
     }
 
     /** 모든 관리자 API에서 미로그인·환자·승인 대기 병원의 접근을 차단한다. */
-    @ParameterizedTest @ValueSource(strings = {"summary", "list", "detail", "approve", "reject"})
+    @ParameterizedTest @ValueSource(strings = {"summary", "list", "detail", "approve", "reject", "cancel-rejection"})
     void restrictsAllAdminOperations(String operation) throws Exception {
         Application application = application();
         List<String> tokens = Arrays.asList(null, login(account(Role.PATIENT).email()), login(application.email()));
@@ -235,7 +386,7 @@ class HospitalApprovalIntegrationTest {
             default -> "/" + application.id() + "/" + operation;
         };
         for (String token : tokens) {
-            var builder = operation.equals("approve") || operation.equals("reject") ? post(path) : get(path);
+            var builder = Set.of("approve", "reject", "cancel-rejection").contains(operation) ? post(path) : get(path);
             if (token != null) builder.header("Authorization", "Bearer " + token);
             if (operation.equals("reject")) builder.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("rejectionReason", "가상 반려")));
             mvc.perform(builder).andExpect(token == null ? status().isUnauthorized() : status().isForbidden());
@@ -251,7 +402,7 @@ class HospitalApprovalIntegrationTest {
     }
 
     /** 없는 신청과 잘못된 UUID를 조회·심사할 때 상태 코드를 구분한다. */
-    @ParameterizedTest @ValueSource(strings = {"detail", "approve", "reject"})
+    @ParameterizedTest @ValueSource(strings = {"detail", "approve", "reject", "cancel-rejection"})
     void distinguishesMissingAndMalformedApplicationId(String operation) throws Exception {
         String token = login(account(Role.SYSTEM_ADMIN).email());
         for (String id : List.of(UUID.randomUUID().toString(), "invalid-id")) {
@@ -393,7 +544,11 @@ class HospitalApprovalIntegrationTest {
                 int index = i;
                 futures.add(pool.submit(() -> {
                     start.await();
-                    var result = actions.get(index).equals("approve") ? approve(applications.get(index), tokens.get(index)) : reject(applications.get(index), tokens.get(index), "가상 동시 반려");
+                    var result = switch (actions.get(index)) {
+                        case "approve" -> approve(applications.get(index), tokens.get(index));
+                        case "cancel-rejection" -> cancelRejection(applications.get(index), tokens.get(index));
+                        default -> reject(applications.get(index), tokens.get(index), "가상 동시 반려");
+                    };
                     var response = result.andReturn().getResponse();
                     var body = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(response.getContentAsByteArray());
                     body.put("httpStatus", response.getStatus()); return body;
@@ -427,11 +582,11 @@ class HospitalApprovalIntegrationTest {
         assertThat(accounts.findById(application.accountId()).orElseThrow().getPhoneNumber()).isEqualTo(phone);
     }
 
-    /** Swagger에서 관리자 5개 API의 Bearer 인증·성공 응답과 실제 반려 입력을 확인한다. */
+    /** Swagger에서 관리자 6개 API의 Bearer 인증·성공 응답과 실제 반려 입력을 확인한다. */
     @Test void documentsAdminApiAndHidesAuthenticationParameter() throws Exception {
         JsonNode document = json.readTree(mvc.perform(get("/v3/api-docs")).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
-        for (String path : List.of(PATH, PATH + "/summary", PATH + "/{id}", PATH + "/{id}/approve", PATH + "/{id}/reject")) {
-            JsonNode operation = document.path("paths").path(path).path(path.endsWith("approve") || path.endsWith("reject") ? "post" : "get");
+        for (String path : List.of(PATH, PATH + "/summary", PATH + "/{id}", PATH + "/{id}/approve", PATH + "/{id}/reject", PATH + "/{id}/cancel-rejection")) {
+            JsonNode operation = document.path("paths").path(path).path(path.endsWith("approve") || path.endsWith("reject") || path.endsWith("cancel-rejection") ? "post" : "get");
             assertThat(operation.path("security").get(0).has("bearerAuth")).isTrue();
             assertThat(operation.path("responses").has("200")).isTrue();
             assertThat(operation.path("responses").has("401")).isTrue();
@@ -440,6 +595,28 @@ class HospitalApprovalIntegrationTest {
             for (JsonNode parameter : operation.path("parameters")) assertThat(parameter.path("name").asText()).isNotEqualTo("authentication");
         }
         assertThat(document.path("components").path("schemas").path("Rejection").path("required").get(0).asText()).isEqualTo("rejectionReason");
+    }
+
+    /** 반려 취소 Swagger가 본문 없는 요청·UUID·전용 응답·상태 충돌을 정확히 안내한다. */
+    @Test void documentsRejectionCancellationContract() throws Exception {
+        JsonNode document = json.readTree(mvc.perform(get("/v3/api-docs")).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
+        JsonNode operation = document.path("paths").path(PATH + "/{id}/cancel-rejection").path("post");
+        assertThat(operation.path("summary").asText()).isEqualTo("관리자 병원 가입 반려 취소");
+        assertThat(operation.has("requestBody")).isFalse();
+        assertThat(operation.path("parameters").size()).isEqualTo(1);
+        JsonNode id = operation.path("parameters").get(0);
+        assertThat(id.path("name").asText()).isEqualTo("id");
+        assertThat(id.path("in").asText()).isEqualTo("path");
+        assertThat(id.path("required").asBoolean()).isTrue();
+        assertThat(id.path("schema").path("format").asText()).isEqualTo("uuid");
+        JsonNode response = operation.path("responses").path("200").path("content").elements().next().path("schema");
+        assertThat(response.path("$ref").asText()).isEqualTo("#/components/schemas/HospitalRejectionCancellationResult");
+        JsonNode properties = document.path("components").path("schemas").path("HospitalRejectionCancellationResult").path("properties");
+        assertThat(properties.size()).isEqualTo(2);
+        assertThat(properties.has("id")).isTrue(); assertThat(properties.has("status")).isTrue();
+        assertThat(properties.path("status").path("description").asText()).contains("PENDING");
+        for (String status : List.of("400", "404", "409")) assertThat(operation.path("responses").has(status)).isTrue();
+        assertThat(operation.path("responses").path("409").path("description").asText()).contains("APPLICATION_NOT_REJECTED");
     }
 
     /** 실제 병원 소속 검사 기능을 확인할 테스트 전용 컨트롤러를 등록한다. */

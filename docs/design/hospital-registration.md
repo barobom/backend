@@ -6,6 +6,7 @@
 
 | API | 인증·역할 | 목적 | 성공 |
 |---|---|---|---|
+| GET /api/v1/departments | 없음 | 가입 가능한 진료과 코드·한글명 10개 조회 | 200 |
 | GET /api/v1/hospital-applications/policy | 없음 | 세 필수 동의의 현재 버전 조회 | 200 |
 | POST /api/v1/hospital-applications | 없음 | 담당자 계정·병원 가입 신청·일정 접수 | 201 |
 | GET /api/v1/hospital-applications/me | 공통 로그인한 병원 계정 | 본인 신청·현재 심사 결과 조회 | 200 |
@@ -94,7 +95,9 @@
 | 신경과 | NEUROLOGY |
 | 비뇨의학과 | UROLOGY |
 
-프론트는 `hospital.departmentCode`에 코드 문자열을 보낸다. 가입 요청의 문서 모델은 `HospitalSignupInput`이며 enum에서 허용 목록을 자동 생성한다. 코드 누락·목록 밖 코드·소문자·숫자 입력은 계정을 저장하기 전에 거절한다.
+프론트는 로그인 없이 `GET /api/v1/departments`를 호출해 위 10개 진료과를 `[{"code":"INTERNAL_MEDICINE","name":"내과"}, ...]` 배열로 받는다. 본문과 검색·페이지 조건은 없고 enum 선언 순서대로 반환한다. `name`을 선택 목록에 표시하고 선택한 `code`를 `hospital.departmentCode`에 보낸다. Swagger에서는 `department-controller`에서 조회할 수 있다.
+
+목록 조회와 가입 요청의 문서 모델 `HospitalSignupInput`은 같은 `DepartmentCode` enum을 사용한다. 한글명도 이 enum에만 정의하며 코드 문자열은 기존과 같다. 공개 목록은 DB를 읽거나 변경하지 않고, 가입 검증도 그대로 코드 누락·목록 밖 코드·소문자·숫자 입력을 계정 저장 전에 거절한다.
 
 조회 응답의 문서 모델은 기존 `HospitalInput`을 유지한다. 과거에 가입이 허용된 다른 진료과 코드도 저장된 문자열 그대로 조회·승인할 수 있다. DB 컬럼은 VARCHAR를 유지하며 enum 순서를 저장하거나 기존 데이터를 일괄 변경하지 않는다.
 

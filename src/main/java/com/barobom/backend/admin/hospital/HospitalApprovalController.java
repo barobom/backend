@@ -12,7 +12,7 @@ import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.*;
 
-/** 플랫폼 관리자만 병원 가입 신청을 조회하고 승인·반려하도록 제공한다. */
+/** 플랫폼 관리자만 병원 가입 신청을 조회하고 승인·반려·반려 취소하도록 제공한다. */
 @RestController
 @RequestMapping("/api/v1/admin/hospital-applications")
 @SecurityRequirement(name = "bearerAuth")
@@ -85,5 +85,19 @@ public class HospitalApprovalController {
     public HospitalApprovalDtos.ReviewResult reject(@Parameter(hidden = true) AccountAuthenticationToken authentication,
             @PathVariable UUID id, @Valid @RequestBody HospitalApprovalDtos.Rejection input) {
         return approvals.reject(authentication.getAccount(), id, input);
+    }
+
+    /** 반려된 가입 신청을 같은 신청 ID의 승인 대기로 되돌린다. */
+    @PostMapping("/{id}/cancel-rejection")
+    @Operation(summary = "관리자 병원 가입 반려 취소", description = "요청 본문 없이 가입 신청 UUID로 호출합니다. REJECTED만 PENDING으로 돌리고 반려 사유·심사자·심사일을 함께 초기화합니다. 최초 신청일·신청 정보·계정·일정은 유지하며 기존 반려 이력은 별도로 보관하지 않습니다. 성공 후 목록·상태별 건수·상세를 다시 조회합니다.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "신청 ID와 승인 대기 상태(PENDING)"),
+        @ApiResponse(responseCode = "400", description = "INVALID_REQUEST: 가입 신청 UUID 형식 오류", content = @Content(schema = @Schema(implementation = ApiError.class))),
+        @ApiResponse(responseCode = "404", description = "APPLICATION_NOT_FOUND", content = @Content(schema = @Schema(implementation = ApiError.class))),
+        @ApiResponse(responseCode = "409", description = "APPLICATION_NOT_REJECTED: 승인 대기·승인 완료 또는 이미 반려 취소된 신청", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public HospitalApprovalDtos.RejectionCancellationResult cancelRejection(
+            @Parameter(hidden = true) AccountAuthenticationToken authentication, @PathVariable UUID id) {
+        return approvals.cancelRejection(authentication.getAccount(), id);
     }
 }

@@ -110,6 +110,23 @@ public class HospitalApprovalService {
         return HospitalApprovalDtos.ReviewResult.from(application);
     }
 
+    /** 반려된 신청을 다시 대기로 돌리고 기존 신청·계정·일정은 유지한다. */
+    @Transactional
+    public HospitalApprovalDtos.RejectionCancellationResult cancelRejection(AuthDtos.Account caller, UUID id) {
+        // 1. 관리자 권한을 확인하고 같은 신청의 심사·취소 요청이 겹치지 않도록 잠근다.
+        requireAdmin(caller);
+        var application = applications.findForReview(id).orElseThrow(this::notFound);
+        if (application.getStatus() != HospitalApplicationStatus.REJECTED) {
+            throw new ApiException(HttpStatus.CONFLICT, "APPLICATION_NOT_REJECTED", "반려된 신청만 취소할 수 있습니다. 현재 상태를 다시 조회해 주세요.");
+        }
+        // 2. 현재 DB에서도 관리자 역할을 확인한 뒤 반려 결과를 함께 초기화한다.
+        reviewer(caller);
+        application.cancelRejection();
+        // 3. 저장에 실패하면 초기화도 롤백하고, 성공하면 신청 ID와 대기 상태만 반환한다.
+        applications.saveAndFlush(application);
+        return new HospitalApprovalDtos.RejectionCancellationResult(application.getId(), application.getStatus());
+    }
+
     /** 신청 행을 잠가 승인·반려가 경쟁해도 먼저 처리된 한 요청만 성공하도록 한다. */
     private HospitalSignupApplication pending(AuthDtos.Account caller, UUID id) {
         requireAdmin(caller);

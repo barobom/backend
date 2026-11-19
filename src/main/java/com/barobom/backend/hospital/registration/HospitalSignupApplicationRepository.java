@@ -21,7 +21,7 @@ public interface HospitalSignupApplicationRepository extends JpaRepository<Hospi
     /** 페이지 크기와 관계없는 상태별 전체 신청 건수를 센다. */
     long countByStatus(HospitalApplicationStatus status);
 
-    /** 같은 신청의 승인·반려가 동시에 처리되지 않도록 신청 행을 잠근다. */
+    /** 같은 신청의 승인·반려·반려 취소가 동시에 처리되지 않도록 신청 행을 잠근다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select application from HospitalSignupApplication application where application.id = :id")
     Optional<HospitalSignupApplication> findForReview(@Param("id") UUID id);

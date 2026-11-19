@@ -78,7 +78,18 @@ public class HospitalSignupApplication {
         this.rejectionReason = reason;
         this.approvedHospitalId = null;
     }
-    /** 승인·반려 후에는 결과를 덮어쓰지 않는다. */
+    /** 반려 결과를 지우고 같은 신청을 다시 승인 대기로 돌린다. */
+    public void cancelRejection() {
+        // 1. 반려된 신청만 취소할 수 있으며 승인 완료 신청은 바꾸지 않는다.
+        if (status != HospitalApplicationStatus.REJECTED) throw new IllegalStateException("반려된 신청만 취소할 수 있습니다.");
+        // 2. 대기 상태의 DB 제약에 맞춰 심사 결과를 함께 비운다. 신청 정보와 최초 신청일은 유지한다.
+        this.status = HospitalApplicationStatus.PENDING;
+        this.rejectionReason = null;
+        this.reviewedBy = null;
+        this.reviewedAt = null;
+        this.approvedHospitalId = null;
+    }
+    /** 승인·반려는 대기 상태에서만 처리하고 반려 취소는 별도 메서드에서 처리한다. */
     private void requirePending() {
         if (status != HospitalApplicationStatus.PENDING) throw new IllegalStateException("이미 심사한 신청입니다.");
     }

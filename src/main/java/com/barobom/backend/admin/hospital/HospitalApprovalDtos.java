@@ -41,6 +41,11 @@ public final class HospitalApprovalDtos {
         public Rejection { rejectionReason = rejectionReason == null ? null : rejectionReason.strip(); }
     }
 
+    /** 반려 취소 후 목록을 갱신할 신청 ID와 승인 대기 상태를 전달한다. */
+    @Schema(name = "HospitalRejectionCancellationResult", description = "반려 취소로 승인 대기로 돌아간 신청")
+    public record RejectionCancellationResult(UUID id,
+            @Schema(description = "반려 취소 성공 시 PENDING") HospitalApplicationStatus status) { }
+
     /** 승인·반려 후 목록과 상세 화면을 갱신할 심사 결과다. */
     public record ReviewResult(UUID id, HospitalApplicationStatus status, UUID reviewedBy, Instant reviewedAt,
             @Schema(nullable = true) String rejectionReason, @Schema(nullable = true) UUID approvedHospitalId) {

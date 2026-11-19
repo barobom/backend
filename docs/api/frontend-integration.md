@@ -96,6 +96,8 @@ Swagger 버튼·입력 검증 안내는 한글로 표시한다. API 경로·필�
 
 병원 주소를 카카오 주소 검색으로 고르면 같은 결과의 `y`를 `hospital.latitude`, `x`를 `hospital.longitude`에 숫자로 넣어 보낸다. 카카오는 문자열로 주므로 숫자로 바꾼다. 좌표가 없거나 범위를 벗어나면 400 INVALID_REQUEST다.
 
+`hospital.departmentCode`는 [가입 허용 진료과 10개](../design/hospital-registration.md#가입-시-허용하는-진료과) 중 코드 문자열을 보낸다. 새 가입의 Swagger 모델 `HospitalSignupInput`에서 허용 목록을 확인할 수 있다. 목록 밖 코드·소문자·숫자·누락은 400 INVALID_REQUEST다. 기존 조회 응답 `HospitalInput`은 예전 진료과 코드가 저장돼 있으면 원래 문자열을 반환한다.
+
 신청 성공 후 공통 로그인으로 받은 `role=HOSPITAL_ADMIN`, `approvalStatus=PENDING`을 보고 승인 대기 화면으로 이동한다. 승인 대기·반려 상태에도 `/api/v1/hospital-applications/me`는 가능하지만 `/api/v1/hospital/**`는 403이다. 본인 조회에 신청 ID나 계정 ID를 보내지 않는다. 반려 후 수정·재신청, 승인 결과 메일 발송은 이번 범위가 아니다.
 
 ## 관리자 가입 승인 화면

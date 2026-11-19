@@ -1,6 +1,7 @@
 package com.barobom.backend.hospital.registration;
 
 import com.barobom.backend.auth.AuthDtos;
+import com.barobom.backend.hospital.DepartmentCode;
 import com.barobom.backend.hospital.HospitalInformation;
 import com.barobom.backend.hospital.WeeklyHoursValidator;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -21,13 +22,34 @@ public final class HospitalRegistrationDtos {
 
     /** 피그마의 정보 입력과 운영 일정 입력을 마지막 단계에서 한 번에 제출한다. */
     public record Submit(@NotNull @Valid AuthDtos.Signup account,
-            @NotNull @Valid HospitalInput hospital,
+            @NotNull @Valid HospitalSignupInput hospital,
             @NotNull @Valid InfoAgreement hospitalInfoAgreement,
             @NotNull @Size(min = 7, max = 7) List<@NotNull @Valid DayHours> operatingHours) { }
 
-    /** 주소 문자열·프론트가 변환한 좌표와 담당자 연락처를 구분해 받는 신청 당시 병원 정보다. */
+    /** 새 가입 요청은 정해진 진료과만 받고, 기존 신청 조회와 별도 문서 모델을 사용한다. */
+    public record HospitalSignupInput(@NotBlank @Size(max = 100) String name,
+            @Schema(example = "INTERNAL_MEDICINE", description = "허용된 10개 진료과 코드 중 하나. 영문 대문자 코드를 문자열로 전송")
+            @NotNull DepartmentCode departmentCode,
+            @Schema(example = "000-00-00000", description = "숫자 10자리 또는 000-00-00000 형식. 실사업자 확인은 하지 않음")
+            @NotBlank @Pattern(regexp = "^(?:[0-9]{10}|[0-9]{3}-[0-9]{2}-[0-9]{5})$") String businessRegistrationNumber,
+            @NotBlank @Size(max = 255) String address,
+            @Schema(nullable = true, description = "층·호수 등 상세 주소") @Size(max = 100) String addressDetail,
+            @Schema(example = "02-000-0000", description = "국내 대표 전화. 숫자 9~12자리 또는 지역번호-국번-번호 형식")
+            @NotBlank @Pattern(regexp = "^(?:0[0-9]{8,11}|0[0-9]{1,3}-[0-9]{3,4}-[0-9]{4})$") String phoneNumber,
+            @Schema(example = "37.4765000", description = "WGS84 위도. 프론트가 주소 검색으로 변환한 값이며 소수 7자리로 반올림해 저장")
+            @NotNull @DecimalMin("-90") @DecimalMax("90") Double latitude,
+            @Schema(example = "126.9816000", description = "WGS84 경도. 위도와 같은 규칙")
+            @NotNull @DecimalMin("-180") @DecimalMax("180") Double longitude) {
+        /** 기존 입력과 같이 표시용 문자열의 앞뒤 공백만 정리한다. */
+        public HospitalSignupInput {
+            name = strip(name); businessRegistrationNumber = strip(businessRegistrationNumber);
+            address = strip(address); addressDetail = strip(addressDetail); phoneNumber = strip(phoneNumber);
+        }
+    }
+
+    /** 조회는 신청 당시 문자열을 유지해 enum 도입 전에 저장된 다른 진료과 코드도 반환한다. */
     public record HospitalInput(@NotBlank @Size(max = 100) String name,
-            @Schema(example = "INTERNAL_MEDICINE", description = "프론트와 합의한 영문 대문자 진료과 코드")
+            @Schema(example = "INTERNAL_MEDICINE", description = "저장된 진료과 코드. 이전 신청은 현재 가입 허용 목록 밖의 코드도 반환할 수 있음")
             @NotBlank @Pattern(regexp = "^[A-Z][A-Z0-9_]{1,29}$") String departmentCode,
             @Schema(example = "000-00-00000", description = "숫자 10자리 또는 000-00-00000 형식. 실사업자 확인은 하지 않음")
             @NotBlank @Pattern(regexp = "^(?:[0-9]{10}|[0-9]{3}-[0-9]{2}-[0-9]{5})$") String businessRegistrationNumber,

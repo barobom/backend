@@ -172,14 +172,17 @@ class HospitalRegistrationIntegrationTest {
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("HOSPITAL_APPROVAL_REQUIRED"));
     }
 
-    /** 확정한 10개 코드가 가입 API에서 허용되고 DB·조회 응답에는 같은 문자열로 남는지 확인한다. */
+    /** 목록에서 받은 10개 코드가 가입 API에서 허용되고 DB·조회 응답에도 같은 문자열로 남는지 확인한다. */
     @ParameterizedTest
     @ValueSource(strings = {"INTERNAL_MEDICINE", "PEDIATRICS", "ENT", "DERMATOLOGY", "ORTHOPEDICS",
             "FAMILY_MEDICINE", "OPHTHALMOLOGY", "DENTISTRY", "NEUROLOGY", "UROLOGY"})
     void acceptsAgreedDepartmentCodes(String code) throws Exception {
-        // 1. 정상 가입 요청의 진료과만 바꿔 실제 가입 API로 접수한다.
+        // 1. 공개 진료과 목록에서 코드를 받아 실제 가입 API로 접수한다.
+        String listedCode = json.readTree(mvc.perform(get("/api/v1/departments")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray()).findValuesAsText("code").stream()
+                .filter(code::equals).findFirst().orElseThrow();
         String email = email(); Map<String, Object> input = submission(email);
-        object(input, "hospital").put("departmentCode", code);
+        object(input, "hospital").put("departmentCode", listedCode);
         byte[] response = submit(input).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.hospital.departmentCode").value(code))
                 .andReturn().getResponse().getContentAsByteArray();

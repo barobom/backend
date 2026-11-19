@@ -76,7 +76,7 @@ public class HospitalRegistrationService {
 
         // 3. 주소 문자열과 프론트가 변환한 좌표, 신청 당시의 동의·일정을 저장한다. 서버는 주소를 다시 변환하지 않는다.
         var hospital = input.hospital();
-        HospitalInformation information = new HospitalInformation(hospital.name(), hospital.departmentCode(), businessNumber,
+        HospitalInformation information = new HospitalInformation(hospital.name(), hospital.departmentCode().name(), businessNumber,
                 hospital.address(), hospital.addressDetail(), hospital.phoneNumber().replace("-", ""),
                 BigDecimal.valueOf(hospital.latitude()), BigDecimal.valueOf(hospital.longitude()));
         HospitalSignupApplication application = applications.saveAndFlush(HospitalSignupApplication.submit(

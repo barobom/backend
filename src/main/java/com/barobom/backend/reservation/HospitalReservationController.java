@@ -13,7 +13,7 @@ import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
-/** 승인된 병원 담당자가 소속 병원의 예약을 날짜·월 단위로 보고 내원·진료 완료·미내원을 처리하는 API다. 병원 쪽 취소는 제공하지 않는다. */
+/** 승인된 병원 담당자가 소속 병원의 예약 조회·일정 변경·취소·진료 상태를 관리하는 API다. */
 @RestController
 @RequestMapping("/api/v1/hospital")
 @SecurityRequirement(name = "bearerAuth")
@@ -55,6 +55,38 @@ public class HospitalReservationController {
     public HospitalReservationDtos.Item changeStatus(@Parameter(hidden = true) AccountAuthenticationToken authentication,
             @PathVariable UUID reservationId, @Valid @RequestBody HospitalReservationDtos.StatusChange input) {
         return reservations.changeStatus(authentication, reservationId, input);
+    }
+
+    /** 자기 병원의 진료 전 확정 예약을 새 날짜·시각으로 옮긴다. */
+    @PatchMapping("/reservations/{reservationId}/schedule")
+    @Operation(summary = "병원 예약 일정 변경", description = "로그인한 담당자의 소속 병원 예약만 변경합니다. 진료 시작 전 CONFIRMED만 가능하며 startsAt·expectedVersion을 보냅니다. "
+            + "시각은 오프셋이 있는 ISO 8601이며 Asia/Seoul로 변환합니다. 오늘부터 14일 이내의 진료 시작 기준 30분 칸만 가능하고 점심·정기/임시 휴무·중복 예약은 거절합니다. "
+            + "예약 ID·병원·환자는 유지하고 직전 일정과 실제 담당자를 기록합니다. 다른 병원 예약은 404이며 성공 후 하루 목록·달력과 환자 조회에 반영됩니다.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "변경된 병원 예약과 최신 version"),
+        @ApiResponse(responseCode = "400", description = "INVALID_REQUEST / RESERVATION_SLOT_UNAVAILABLE: 입력·같은 시간·칸 경계·점심·휴무·기간 오류", content = @Content(schema = @Schema(implementation = ApiError.class))),
+        @ApiResponse(responseCode = "404", description = "RESERVATION_NOT_FOUND / HOSPITAL_NOT_FOUND", content = @Content(schema = @Schema(implementation = ApiError.class))),
+        @ApiResponse(responseCode = "409", description = "CONCURRENT_MODIFICATION / INVALID_STATUS_TRANSITION / SLOT_NOT_AVAILABLE: 버전·예약 상태·칸 중복 충돌", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public HospitalReservationDtos.Item reschedule(@Parameter(hidden = true) AccountAuthenticationToken authentication,
+            @PathVariable UUID reservationId, @Valid @RequestBody ReservationDtos.Reschedule input) {
+        return reservations.reschedule(authentication, reservationId, input);
+    }
+
+    /** 자기 병원의 진료 전 확정 예약을 취소하고 기존 취소의 재요청은 유지한다. */
+    @PostMapping("/reservations/{reservationId}/cancel")
+    @Operation(summary = "병원 예약 취소", description = "로그인한 담당자의 소속 병원 예약만 취소합니다. 진료 시작 전 CONFIRMED만 가능하며 expectedVersion과 선택 사유 reason(최대 200자)을 보냅니다. "
+            + "사유의 앞뒤 공백을 제거하고 빈 값은 null로 저장합니다. 예약 행은 남기고 담당자·시각·사유를 서버에서 기록합니다. "
+            + "이미 취소된 예약은 유효한 형식의 재요청이면 버전·사유와 관계없이 최초 기록 그대로 200을 반환합니다. 다른 병원 예약은 404입니다.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "취소된 병원 예약과 cancelReason·최신 version"),
+        @ApiResponse(responseCode = "400", description = "INVALID_REQUEST: UUID·버전·취소 사유 형식 오류", content = @Content(schema = @Schema(implementation = ApiError.class))),
+        @ApiResponse(responseCode = "404", description = "RESERVATION_NOT_FOUND / HOSPITAL_NOT_FOUND", content = @Content(schema = @Schema(implementation = ApiError.class))),
+        @ApiResponse(responseCode = "409", description = "CONCURRENT_MODIFICATION / INVALID_STATUS_TRANSITION: 버전·예약 상태 충돌", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public HospitalReservationDtos.Item cancel(@Parameter(hidden = true) AccountAuthenticationToken authentication,
+            @PathVariable UUID reservationId, @Valid @RequestBody ReservationDtos.Cancel input) {
+        return reservations.cancel(authentication, reservationId, input);
     }
 
     /** 월간 날짜별 예약 건수를 반환한다. */

@@ -111,9 +111,9 @@ public class PatientReservationService {
     /** 확정 상태이고 시작 전인 예약을 새 칸으로 옮긴다. 충돌하면 409이며 기존 예약은 그대로 남는다. */
     @Transactional
     public ReservationDtos.Detail reschedule(AuthDtos.Account caller, UUID reservationId, ReservationDtos.Reschedule input) {
-        // 1. 본인 예약인지 확인하고 병원 → 예약 순서로 잠근다. 생성·일정 변경과 같은 잠금 순서다.
+        // 1. 본인 예약의 병원 ID만 읽고 병원 → 예약 순서로 잠근다. 예약 엔티티는 잠금 뒤 최신 값으로 읽는다.
         requirePatient(caller);
-        UUID hospitalId = reservations.findByIdAndPatientAccountId(reservationId, caller.id()).orElseThrow(this::notFound).getHospitalId();
+        UUID hospitalId = reservations.findHospitalIdOfPatient(reservationId, caller.id()).orElseThrow(this::notFound);
         Hospital hospital = activeHospital(hospitals.findForUpdate(hospitalId));
         var reservation = lockOwn(caller, reservationId);
         // 2. 버전과 상태, 시작 전 여부를 확인한다.

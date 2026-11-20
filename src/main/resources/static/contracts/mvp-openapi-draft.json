@@ -14,13 +14,13 @@
   "paths": {
     "/api/v1/hospitals": {
       "get": {
-        "summary": "[미구현] 지도 범위의 병원 탐색",
-        "description": "프론트 협의용 설계 초안입니다. 실제 서버에 이 업무 기능은 없습니다. south < north, west < east. 지도 좌표는 WGS84. 커서 기반 정렬은 id 순으로 고정하는 초안입니다.",
+        "summary": "지도 범위 병원 탐색",
+        "description": "지도 범위 안의 이용 중이고 좌표가 있는 병원입니다. south ≤ north, west ≤ east. centerLat·centerLng가 있으면 가까운 순이고 거리·도보 분을 채우며, 없으면 이름순입니다. hasNext=true면 nextCursor를 cursor로 보냅니다.",
         "operationId": "get__api_v1_hospitals",
         "tags": [
           "병원 탐색"
         ],
-        "x-implementation-status": "PLANNED",
+        "x-implementation-status": "IMPLEMENTED",
         "security": [],
         "parameters": [
           {
@@ -64,12 +64,56 @@
             }
           },
           {
-            "name": "department",
+            "name": "departmentCode",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "INTERNAL_MEDICINE",
+                "PEDIATRICS",
+                "ENT",
+                "DERMATOLOGY",
+                "ORTHOPEDICS",
+                "FAMILY_MEDICINE",
+                "OPHTHALMOLOGY",
+                "DENTISTRY",
+                "NEUROLOGY",
+                "UROLOGY"
+              ]
             }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "description": "병원명 부분 검색"
+          },
+          {
+            "name": "centerLat",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            "description": "centerLng와 함께 보냄"
+          },
+          {
+            "name": "centerLng",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "description": "centerLat와 함께 보냄"
           },
           {
             "name": "cursor",
@@ -77,7 +121,8 @@
             "required": false,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "이전 응답의 pageInfo.nextCursor"
           },
           {
             "name": "limit",
@@ -93,7 +138,7 @@
         ],
         "responses": {
           "200": {
-            "description": "설계 응답 — 아직 구현되지 않음",
+            "description": "병원 목록과 다음 페이지 정보",
             "content": {
               "application/json": {
                 "schema": {
@@ -103,32 +148,40 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/Error400"
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error409"
+            "description": "ACCESS_DENIED·ACCOUNT_SUSPENDED: ACTIVE 환자만",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
     },
     "/api/v1/hospitals/{hospitalId}": {
       "get": {
-        "summary": "[미구현] 병원 상세",
-        "description": "프론트 협의용 설계 초안입니다. 실제 서버에 이 업무 기능은 없습니다. ",
+        "summary": "병원 상세",
+        "description": "주소·전화·좌표, 요일별 운영 일정 7개, isOpenNow, 오늘부터 14일 안의 earliestAvailableAt입니다. centerLat·centerLng를 함께 보내면 거리·도보 분을 채웁니다.",
         "operationId": "get__api_v1_hospitals__hospitalId_",
         "tags": [
           "병원 탐색"
         ],
-        "x-implementation-status": "PLANNED",
+        "x-implementation-status": "IMPLEMENTED",
         "security": [],
         "parameters": [
           {
@@ -139,33 +192,71 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "centerLat",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            }
+          },
+          {
+            "name": "centerLng",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "설계 응답 — 아직 구현되지 않음",
+            "description": "병원 상세",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Hospital"
+                  "$ref": "#/components/schemas/HospitalDetail"
                 }
               }
             }
           },
           "400": {
-            "$ref": "#/components/responses/Error400"
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "HOSPITAL_NOT_FOUND: 없거나 이용 정지된 병원",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Error401"
           },
           "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error409"
+            "description": "ACCESS_DENIED·ACCOUNT_SUSPENDED: ACTIVE 환자만",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -1414,10 +1505,29 @@
           "name": {
             "type": "string"
           },
-          "department": {
-            "type": "string"
+          "departmentCode": {
+            "type": "string",
+            "enum": [
+              "INTERNAL_MEDICINE",
+              "PEDIATRICS",
+              "ENT",
+              "DERMATOLOGY",
+              "ORTHOPEDICS",
+              "FAMILY_MEDICINE",
+              "OPHTHALMOLOGY",
+              "DENTISTRY",
+              "NEUROLOGY",
+              "UROLOGY"
+            ]
           },
           "address": {
+            "type": "string"
+          },
+          "addressDetail": {
+            "type": "string",
+            "nullable": true
+          },
+          "phoneNumber": {
             "type": "string"
           },
           "latitude": {
@@ -1426,24 +1536,39 @@
           "longitude": {
             "type": "number"
           },
-          "phone": {
-            "type": "string"
+          "distanceMeters": {
+            "type": "integer",
+            "nullable": true,
+            "description": "기준 위치가 없으면 null"
           },
-          "timezone": {
+          "walkMinutes": {
+            "type": "integer",
+            "nullable": true,
+            "description": "distanceMeters ÷ 67m 올림"
+          },
+          "isOpenNow": {
+            "type": "boolean"
+          },
+          "earliestAvailableAt": {
             "type": "string",
-            "enum": [
-              "Asia/Seoul"
-            ]
+            "format": "date-time",
+            "nullable": true,
+            "description": "Asia/Seoul +09:00. 14일 안에 가능한 칸이 없으면 null"
           }
         },
         "required": [
           "id",
           "name",
-          "department",
+          "departmentCode",
           "address",
+          "addressDetail",
+          "phoneNumber",
           "latitude",
           "longitude",
-          "timezone"
+          "distanceMeters",
+          "walkMinutes",
+          "isOpenNow",
+          "earliestAvailableAt"
         ],
         "additionalProperties": false
       },
@@ -2294,6 +2419,103 @@
           "totalElements",
           "totalPages",
           "hasNext"
+        ],
+        "additionalProperties": false
+      },
+      "HospitalDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "departmentCode": {
+            "type": "string",
+            "enum": [
+              "INTERNAL_MEDICINE",
+              "PEDIATRICS",
+              "ENT",
+              "DERMATOLOGY",
+              "ORTHOPEDICS",
+              "FAMILY_MEDICINE",
+              "OPHTHALMOLOGY",
+              "DENTISTRY",
+              "NEUROLOGY",
+              "UROLOGY"
+            ]
+          },
+          "address": {
+            "type": "string"
+          },
+          "addressDetail": {
+            "type": "string",
+            "nullable": true
+          },
+          "phoneNumber": {
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "distanceMeters": {
+            "type": "integer",
+            "nullable": true
+          },
+          "walkMinutes": {
+            "type": "integer",
+            "nullable": true
+          },
+          "timezone": {
+            "type": "string",
+            "enum": [
+              "Asia/Seoul"
+            ]
+          },
+          "slotMinutes": {
+            "type": "integer"
+          },
+          "isOpenNow": {
+            "type": "boolean"
+          },
+          "earliestAvailableAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Asia/Seoul +09:00. 14일 안에 가능한 칸이 없으면 null"
+          },
+          "weekly": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleDay"
+            },
+            "minItems": 7,
+            "maxItems": 7
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "departmentCode",
+          "address",
+          "addressDetail",
+          "phoneNumber",
+          "latitude",
+          "longitude",
+          "distanceMeters",
+          "walkMinutes",
+          "timezone",
+          "slotMinutes",
+          "isOpenNow",
+          "earliestAvailableAt",
+          "weekly"
         ],
         "additionalProperties": false
       }

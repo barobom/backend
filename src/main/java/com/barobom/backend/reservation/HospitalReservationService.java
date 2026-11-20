@@ -16,7 +16,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,14 +31,15 @@ public class HospitalReservationService {
     private final ReservationSlots slots;
     private final HospitalRepository hospitals;
     private final ReservationRules rules;
+    private final ReservationChanges changes;
 
-    /** 소속 확인·병원 잠금·예약·계정·일정 저장소와 기준 시각·공통 규칙을 연결한다. */
+    /** 소속 확인·병원 잠금·예약·계정·일정 저장소와 기준 시각·공통 규칙·공통 변경 처리를 연결한다. */
     public HospitalReservationService(HospitalAccess access, ReservationRepository reservations, UserAccountRepository accounts,
             HospitalOperatingHoursRepository operatingHours, HospitalClosureRepository closures, ReservationSlots slots,
-            HospitalRepository hospitals, ReservationRules rules) {
+            HospitalRepository hospitals, ReservationRules rules, ReservationChanges changes) {
         this.access = access; this.reservations = reservations; this.accounts = accounts;
         this.operatingHours = operatingHours; this.closures = closures; this.slots = slots;
-        this.hospitals = hospitals; this.rules = rules;
+        this.hospitals = hospitals; this.rules = rules; this.changes = changes;
     }
 
     /** 하루 예약을 시간순으로 반환한다. 요약은 상태 필터와 무관하게 그날 전체 기준이다. */
@@ -89,23 +89,8 @@ public class HospitalReservationService {
         // 1. 로그인 소속을 확인하고 병원 → 소속 예약 순서로 잠가 환자 예약·휴무 변경과 순서를 맞춘다.
         UUID hospitalId = lockOwnHospital(authentication);
         var reservation = lockOwn(hospitalId, reservationId);
-        // 2. 최신 버전·확정 상태·진료 전 여부를 검사하고 환자와 같은 규칙으로 새 칸을 확인한다.
-        rules.requireVersion(reservation, input.expectedVersion());
-        rules.requireChangeable(reservation);
-        LocalDateTime start = rules.seoulSlot(input.startsAt());
-        rules.requireDifferentStart(reservation, start);
-        rules.requireOpen(hospitalId, start, reservation.getId());
-        // 3. 담당자와 변경 시각은 서버에서 기록한다. 예약 ID·병원·환자·증상은 바꾸지 않는다.
-        reservation.reschedule(start.toLocalDate(), start.toLocalTime(), start.toLocalTime().plusMinutes(SlotCalculator.SLOT_MINUTES),
-                authentication.getAccount().id(), slots.now().toInstant().truncatedTo(ChronoUnit.MICROS));
-        // 4. DB의 마지막 칸 중복 검사도 409로 안내한다. 다른 저장 실패는 그대로 롤백한다.
-        try {
-            reservations.saveAndFlush(reservation);
-        } catch (DataIntegrityViolationException conflict) {
-            if (conflict.getMostSpecificCause() instanceof java.sql.SQLException sql
-                    && sql.getErrorCode() == 1062 && "23000".equals(sql.getSQLState())) throw rules.slotTaken();
-            throw conflict;
-        }
+        // 2. 버전·상태·새 칸 검사와 저장은 환자와 같은 공통 처리로 한다. 처리 계정은 로그인 담당자다.
+        changes.reschedule(reservation, input, authentication.getAccount().id());
         return items(hospitalId, List.of(reservation)).get(0);
     }
 
@@ -115,13 +100,8 @@ public class HospitalReservationService {
         // 1. 병원과 소속 예약을 순서대로 잠근다. 다른 병원 예약은 취소 여부도 공개하지 않는다.
         UUID hospitalId = lockOwnHospital(authentication);
         var reservation = lockOwn(hospitalId, reservationId);
-        // 2. 중복 취소는 기존 결과를 유지한다. 새 취소는 최신 버전·확정 상태·진료 전 여부를 확인한다.
-        if (reservation.getStatus() == ReservationStatus.CANCELLED) return items(hospitalId, List.of(reservation)).get(0);
-        rules.requireVersion(reservation, input.expectedVersion());
-        rules.requireChangeable(reservation);
-        // 3. 예약 행은 남기고 실제 담당자·시각·사유를 기록해 칸을 다시 예약할 수 있게 한다.
-        reservation.cancel(authentication.getAccount().id(), ReservationActor.HOSPITAL, input.reason(), slots.now().toInstant().truncatedTo(ChronoUnit.MICROS));
-        reservations.saveAndFlush(reservation);
+        // 2. 중복 취소는 기존 결과를 유지하고, 새 취소는 담당자와 병원 취소 주체를 기록한다.
+        changes.cancel(reservation, input, authentication.getAccount().id(), ReservationActor.HOSPITAL);
         return items(hospitalId, List.of(reservation)).get(0);
     }
 

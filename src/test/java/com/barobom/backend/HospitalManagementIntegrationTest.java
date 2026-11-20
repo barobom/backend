@@ -14,6 +14,8 @@ import com.barobom.backend.security.*;
 import com.fasterxml.jackson.databind.*;
 import io.swagger.v3.oas.annotations.Hidden;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
@@ -148,6 +150,33 @@ class HospitalManagementIntegrationTest {
         scope(UUID.randomUUID(), token).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
         assertThat(jdbc.queryForMap("select status,reviewed_at,reviewed_by,approved_hospital_id from barobom.hospital_signup_applications where id=?", member.applicationId().toString())).isEqualTo(originalApproval);
         assertThat(jdbc.queryForObject("select count(*) from barobom.hospital_operating_hours where hospital_id=?", Integer.class, member.hospitalId().toString())).isEqualTo(7);
+    }
+
+    /** 오늘 예약 수는 Asia/Seoul 오늘 날짜의 취소 제외 건수이며 다른 날짜·다른 병원 예약은 세지 않고 없으면 0이다. */
+    @Test void countsTodayReservationsExcludingCancelled() throws Exception {
+        String token = login(account(Role.SYSTEM_ADMIN).email()), prefix = UUID.randomUUID().toString();
+        Hospital busy = hospital(prefix + "가병원"), empty = hospital(prefix + "나병원");
+        Account patient = account(Role.PATIENT);
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        // 1. 오늘 확정 2건·오늘 취소 1건·어제와 내일 각 1건을 실제 예약 테이블에 준비한다.
+        String insert = "insert into barobom.reservations (id,hospital_id,patient_account_id,reservation_date,start_time,end_time,status,"
+                + "status_changed_by,status_changed_at,cancelled_by_role,created_at,updated_at) values (?,?,?,?,?,?,?,?,?,?,now(6),now(6))";
+        Object[][] rows = {
+            {today, "10:00", "10:30", "CONFIRMED"}, {today, "10:30", "11:00", "CONFIRMED"}, {today, "11:00", "11:30", "CANCELLED"},
+            {today.minusDays(1), "10:00", "10:30", "CONFIRMED"}, {today.plusDays(1), "10:00", "10:30", "CONFIRMED"}};
+        for (Object[] row : rows) {
+            boolean cancelled = row[3].equals("CANCELLED");
+            jdbc.update(insert, UUID.randomUUID().toString(), busy.getId().toString(), patient.id().toString(), row[0], row[1], row[2], row[3],
+                    cancelled ? patient.id().toString() : null, cancelled ? java.sql.Timestamp.from(Instant.now()) : null, cancelled ? "PATIENT" : null);
+        }
+        // 2. 목록에서 예약이 있는 병원은 2, 없는 병원은 0이다.
+        JsonNode items = body(mvc.perform(get(PATH).param("keyword", prefix).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())).path("items");
+        assertThat(items).hasSize(2);
+        assertThat(items.get(0).path("id").asText()).isEqualTo(busy.getId().toString());
+        assertThat(items.get(0).path("todayReservationCount").asLong()).isEqualTo(2);
+        assertThat(items.get(1).path("id").asText()).isEqualTo(empty.getId().toString());
+        assertThat(items.get(1).path("todayReservationCount").asLong()).isZero();
     }
 
     /** 부분 검색·공백 처리·안정적인 페이지 순서·전체 건수와 필요한 필드만 반환하는지 확인한다. */

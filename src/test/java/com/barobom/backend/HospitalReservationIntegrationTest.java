@@ -594,6 +594,128 @@ class HospitalReservationIntegrationTest {
         } finally { reset(slots); }
     }
 
+    /** 병원 예약 상세는 하루 목록과 같은 형식이고 진료 메모·작성 시각을 포함한다. 다른 병원·없는 예약은 404, 잘못된 ID는 400이다. */
+    @Test void showsOwnReservationDetail() throws Exception {
+        Clinic clinic = clinic(), other = clinic(); String patient = accountToken(Role.PATIENT, "가상 환자"); LocalDate date = today().plusDays(2);
+        String id = body(send(post("/api/v1/patient/reservations").header("Idempotency-Key", UUID.randomUUID().toString()), patient,
+                Map.of("hospitalId", clinic.id(), "startsAt", at(date, "10:00"), "symptom", "기침과 미열")).andExpect(status().isCreated()))
+                .path("reservationId").asText();
+        // 1. 상세는 하루 목록의 같은 예약과 같은 값이며 화면에 필요한 증상·초진·마스킹 연락처를 준다.
+        JsonNode detail = body(send(get("/api/v1/hospital/reservations/" + id), clinic.adminToken(), null).andExpect(status().isOk()));
+        assertThat(detail).isEqualTo(day(clinic, date, null).path("items").get(0));
+        assertThat(detail.path("reservationId").asText()).isEqualTo(id);
+        assertThat(detail.path("startTime").asText()).isEqualTo("10:00");
+        assertThat(detail.path("durationMinutes").asInt()).isEqualTo(30);
+        assertThat(detail.path("symptom").asText()).isEqualTo("기침과 미열");
+        assertThat(detail.path("isFirstVisit").asBoolean()).isTrue();
+        assertThat(detail.path("maskedPhoneNumber").asText()).isEqualTo("010-****-5678");
+        assertThat(detail.path("memo").isNull() && detail.path("memoWrittenAt").isNull() && detail.path("cancelledBy").isNull()).isTrue();
+        assertThat(detail.path("version").asLong()).isEqualTo(1);
+        assertThat(detail.has("phoneNumber") || detail.has("email")).isFalse();
+        // 2. 다른 병원·없는 예약은 같은 404, 잘못된 UUID는 400이다.
+        send(get("/api/v1/hospital/reservations/" + id), other.adminToken(), null).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESERVATION_NOT_FOUND"));
+        send(get("/api/v1/hospital/reservations/" + UUID.randomUUID()), clinic.adminToken(), null).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESERVATION_NOT_FOUND"));
+        send(get("/api/v1/hospital/reservations/invalid-id"), clinic.adminToken(), null).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        // 3. 진료 완료 후에는 메모와 +09:00 작성 시각이 보인다.
+        change(clinic, id, "CHECKED_IN", 1, null).andExpect(status().isOk());
+        change(clinic, id, "COMPLETED", 2, "가상 진료 메모").andExpect(status().isOk());
+        JsonNode completed = body(send(get("/api/v1/hospital/reservations/" + id), clinic.adminToken(), null).andExpect(status().isOk()));
+        assertThat(completed.path("memo").asText()).isEqualTo("가상 진료 메모");
+        assertThat(completed.path("memoWrittenAt").asText()).endsWith("+09:00");
+    }
+
+    /** 병원용 예약 가능 시간은 환자용과 같은 계산·형식이며 excludeReservationId의 칸만 빈 칸으로 본다. 다른 병원 예약 ID는 404다. */
+    @Test void showsOwnAvailabilityExcludingReservation() throws Exception {
+        Clinic clinic = clinic(), other = clinic(); String patient = accountToken(Role.PATIENT, "가상 환자"); LocalDate date = today().plusDays(2);
+        String id = reserve(patient, clinic.id(), date, "10:00");
+        // 1. 제외 없이 조회하면 환자용 응답과 같고 예약된 칸은 FULL이다.
+        JsonNode hospitalView = body(send(get("/api/v1/hospital/availability").param("date", date.toString()), clinic.adminToken(), null)
+                .andExpect(status().isOk()));
+        JsonNode patientView = body(send(get("/api/v1/hospitals/" + clinic.id() + "/availability").param("date", date.toString()), patient, null)
+                .andExpect(status().isOk()));
+        assertThat(hospitalView).isEqualTo(patientView);
+        assertThat(hospitalView.path("hospitalId").asText()).isEqualTo(clinic.id().toString());
+        JsonNode full = hospitalView.path("slots").get(2);
+        assertThat(full.path("startsAt").asText()).isEqualTo(at(date, "10:00"));
+        assertThat(full.path("reason").asText()).isEqualTo("FULL");
+        // 2. 변경할 예약을 제외하면 그 칸만 OPEN으로 바뀐다.
+        JsonNode excluded = body(send(get("/api/v1/hospital/availability").param("date", date.toString()).param("excludeReservationId", id),
+                clinic.adminToken(), null).andExpect(status().isOk()));
+        assertThat(excluded.path("slots").get(2).path("reason").asText()).isEqualTo("OPEN");
+        assertThat(excluded.path("slots").get(2).path("bookable").asBoolean()).isTrue();
+        for (int i = 0; i < excluded.path("slots").size(); i++) {
+            if (i != 2) assertThat(excluded.path("slots").get(i)).isEqualTo(hospitalView.path("slots").get(i));
+        }
+        // 3. 다른 병원·없는 예약 ID는 404, 날짜 누락·잘못된 ID는 400이다.
+        send(get("/api/v1/hospital/availability").param("date", date.toString()).param("excludeReservationId", id), other.adminToken(), null)
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("RESERVATION_NOT_FOUND"));
+        send(get("/api/v1/hospital/availability").param("date", date.toString()).param("excludeReservationId", UUID.randomUUID().toString()),
+                clinic.adminToken(), null).andExpect(status().isNotFound());
+        send(get("/api/v1/hospital/availability"), clinic.adminToken(), null).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        send(get("/api/v1/hospital/availability").param("date", date.toString()).param("excludeReservationId", "invalid-id"),
+                clinic.adminToken(), null).andExpect(status().isBadRequest());
+    }
+
+    /** 환자 취소와 병원 취소를 구분해 환자 목록·상세, 병원 상세·하루 목록·환자 이력에 같은 취소 주체를 보이고 칸은 다른 환자가 다시 예약한다. */
+    @Test void distinguishesPatientAndHospitalCancellation() throws Exception {
+        Clinic clinic = clinic(); String patient = accountToken(Role.PATIENT, "가상 환자"); LocalDate date = today().plusDays(2);
+        String byHospital = reserve(patient, clinic.id(), date, "10:00"), byPatient = reserve(patient, clinic.id(), date, "10:30");
+        mutate(clinic, byHospital, "cancel", Map.of("expectedVersion", 1, "reason", "병원 일정 조정")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancelledBy").value("HOSPITAL"));
+        send(post("/api/v1/patient/reservations/" + byPatient + "/cancel"), patient, Map.of("expectedVersion", 1)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancelledBy").value("PATIENT"));
+        // 1. DB에는 처리 계정과 별도로 취소 주체가 남는다.
+        assertThat(jdbc.queryForObject("select cancelled_by_role from barobom.reservations where id=?", String.class, byHospital)).isEqualTo("HOSPITAL");
+        assertThat(jdbc.queryForObject("select cancelled_by_role from barobom.reservations where id=?", String.class, byPatient)).isEqualTo("PATIENT");
+        // 2. 환자 상세·지난 예약 목록에 취소 주체와 사유가 보인다.
+        send(get("/api/v1/patient/reservations/" + byHospital), patient, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancelledBy").value("HOSPITAL")).andExpect(jsonPath("$.cancelReason").value("병원 일정 조정"));
+        Map<String, JsonNode> past = new HashMap<>();
+        body(send(get("/api/v1/patient/reservations").param("period", "PAST"), patient, null).andExpect(status().isOk()))
+                .path("items").forEach(item -> past.put(item.path("reservationId").asText(), item));
+        assertThat(past.get(byHospital).path("cancelledBy").asText()).isEqualTo("HOSPITAL");
+        assertThat(past.get(byHospital).path("cancelReason").asText()).isEqualTo("병원 일정 조정");
+        assertThat(past.get(byPatient).path("cancelledBy").asText()).isEqualTo("PATIENT");
+        assertThat(past.get(byPatient).path("cancelReason").isNull()).isTrue();
+        // 3. 병원 상세·하루 목록·환자 이력도 같은 값을 보인다.
+        send(get("/api/v1/hospital/reservations/" + byPatient), clinic.adminToken(), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancelledBy").value("PATIENT"));
+        Map<String, String> listed = new HashMap<>();
+        day(clinic, date, null).path("items").forEach(item -> listed.put(item.path("reservationId").asText(), item.path("cancelledBy").asText()));
+        assertThat(listed).containsEntry(byHospital, "HOSPITAL").containsEntry(byPatient, "PATIENT");
+        String patientId = jdbc.queryForObject("select patient_account_id from barobom.reservations where id=?", String.class, byHospital);
+        Map<String, String> history = new HashMap<>();
+        body(send(get("/api/v1/hospital/patients/" + patientId + "/reservations"), clinic.adminToken(), null).andExpect(status().isOk()))
+                .path("items").forEach(item -> history.put(item.path("reservationId").asText(), item.path("cancelledBy").asText()));
+        assertThat(history).containsEntry(byHospital, "HOSPITAL").containsEntry(byPatient, "PATIENT");
+        // 4. 병원이 취소한 칸은 다른 환자가 다시 예약할 수 있다.
+        reserve(accountToken(Role.PATIENT, "가상 다른 환자"), clinic.id(), date, "10:00");
+    }
+
+    /** 환자는 병원 상세·병원용 가능 시간을, 병원 담당자는 환자용 가능 시간·내 예약을 호출할 수 없다. */
+    @Test void separatesPatientAndHospitalReadPaths() throws Exception {
+        Clinic clinic = clinic(); String patient = accountToken(Role.PATIENT, "가상 환자"); LocalDate date = today().plusDays(2);
+        String id = reserve(patient, clinic.id(), date, "10:00");
+        send(get("/api/v1/hospital/reservations/" + id), patient, null).andExpect(status().isForbidden());
+        send(get("/api/v1/hospital/availability").param("date", date.toString()), patient, null).andExpect(status().isForbidden());
+        send(get("/api/v1/hospitals/" + clinic.id() + "/availability").param("date", date.toString()), clinic.adminToken(), null)
+                .andExpect(status().isForbidden());
+        send(get("/api/v1/patient/reservations/" + id), clinic.adminToken(), null).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/hospital/reservations/" + id)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/hospital/availability").param("date", date.toString())).andExpect(status().isUnauthorized());
+        // Swagger에 두 경로와 새 응답 필드가 문서화된다.
+        JsonNode document = body(mvc.perform(get("/v3/api-docs")).andExpect(status().isOk()));
+        assertThat(document.path("paths").path("/api/v1/hospital/reservations/{reservationId}").path("get").path("summary").asText()).isEqualTo("병원 예약 상세");
+        assertThat(document.path("paths").path("/api/v1/hospital/availability").path("get").path("summary").asText()).isEqualTo("병원 예약 가능 시간");
+        JsonNode hospital = document.path("components").path("schemas").path("HospitalReservation").path("properties");
+        assertThat(hospital.path("cancelledBy").toString()).contains("null");
+        assertThat(hospital.path("memoWrittenAt").toString()).contains("date-time");
+    }
+
     /** Swagger의 병원 전용 두 경로·권한·UUID·공통 입력 모델·병원 응답 모델과 실제 필드를 확인한다. */
     @Test void documentsHospitalScheduleAndCancellationApis() throws Exception {
         JsonNode document = body(mvc.perform(get("/v3/api-docs")).andExpect(status().isOk()));

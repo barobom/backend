@@ -134,7 +134,7 @@ Swagger 버튼·입력 검증 안내는 한글로 표시한다. API 경로·필�
 
 ## 관리자 병원 관리 화면
 
-SYSTEM_ADMIN만 `/api/v1/admin/hospitals`를 호출한다. 검색어가 바뀌면 page=0으로 조회하고 totalElements로 ‘전체 N곳’을 표시한다. status=ACTIVE 행은 ‘정지’, SUSPENDED 행은 ‘해제’를 표시하고 PATCH로 목표 상태를 전달한 뒤 목록을 다시 읽는다. 예약 수가 아직 null이므로 ‘오늘 예약’은 `—`로 표시한다.
+SYSTEM_ADMIN만 `/api/v1/admin/hospitals`를 호출한다. 검색어가 바뀌면 page=0으로 조회하고 totalElements로 ‘전체 N곳’을 표시한다. status=ACTIVE 행은 ‘정지’, SUSPENDED 행은 ‘해제’를 표시하고 PATCH로 목표 상태를 전달한 뒤 목록을 다시 읽는다. ‘오늘 예약’은 todayReservationCount(Asia/Seoul 오늘, 취소 제외, 없으면 0)를 그대로 표시한다.
 
 로그인·내 정보의 hospitalStatus=SUSPENDED면 병원 이용 정지 안내 화면으로 이동한다. 승인 상태와 소속 ID가 있어도 병원 관리 화면으로 보내지 않는다. 정지 중 로그인·내 정보·본인 신청 조회는 유지된다. 상세 계약과 반복·동시 요청 규칙은 [관리자 병원 관리 안내](../design/hospital-management.md)를 따른다.
 
@@ -213,7 +213,7 @@ async function login(baseUrl: string, credentials: { email: string; password: st
 
 CORS는 localhost:3000·localhost:5173을 명시적으로 허용한다. credentials/cookie 인증은 사용하지 않는다. 운영 프론트 주소가 정해지면 배포 설정의 CORS_ALLOWED_ORIGINS에 정확한 scheme·host·port를 추가한다. `*` 허용으로 대체하지 않는다. CORS는 브라우저 출처 정책이며 인증·권한 검사를 대신하지 않는다.
 
-## 미구현 업무 계약의 협의 사항
+## 업무 API 설계 초안의 협의 사항
 
 `/contracts/mvp-openapi-draft.json`은 지도 병원 탐색, 예약/변경/취소, 병원 월간 예약 집계, 점심·정기 휴무·임시 휴무, 소속 환자 조회의 요청·응답 초안이다. 아직 구현하지 않은 operation은 `x-implementation-status: PLANNED`, 구현을 마친 operation은 `IMPLEMENTED`로 표시한다. IMPLEMENTED operation의 실제 계약은 `/v3/api-docs`가 기준이다. 응답 예시는 설계이며 실제 실행 결과가 아니다.
 
@@ -225,7 +225,7 @@ CORS는 localhost:3000·localhost:5173을 명시적으로 허용한다. credenti
 - 예약자는 인증된 현재 계정 ID로 결정하고, 병원 소속은 DB에서 승인·소속을 확인한 값을 사용한다. 토큰의 과거 hospital_id만 신뢰하지 않는다.
 - 취소 이력은 보존하고 달력의 예약 건수에서 취소를 제외하며 취소 건수는 별도 집계하는 초안이다.
 - 점심·휴무 시간의 신규 예약은 차단한다. 진료 일정 변경 시 기존 예약과 충돌하면 409로 거부하고 자동 취소하지 않는 정책을 제안한다.
-- 예약 생성·변경·취소는 Idempotency-Key와 버전 충돌 처리, 트랜잭션 내 정원 재검사를 구현해야 한다. 아직 저장 구조나 업무 서비스는 없다.
+- 예약 생성·변경·취소는 Idempotency-Key와 버전 충돌 처리, 트랜잭션 내 정원 재검사로 구현했다.
 
 ## 환자 병원 찾기·상세 화면
 
@@ -237,12 +237,18 @@ limit은 기본 20·최대 100이다. pageInfo.hasNext가 true면 nextCursor를 
 
 ## 환자 예약 화면
 
-병원 상세에서 날짜를 고르면 `availability`로 칸을 읽고 `bookable=true`인 칸만 선택하게 한다. 예약 버튼을 누를 때 새 `Idempotency-Key`(예: `crypto.randomUUID()`)를 만들고, 네트워크 재시도에는 같은 키를 다시 쓴다. 409 SLOT_NOT_AVAILABLE이면 가능 시간을 다시 읽는다. 일정 변경·취소는 상세의 `version`을 `expectedVersion`으로 보내고, 409 CONCURRENT_MODIFICATION이면 상세를 다시 읽는다. 시각은 `+09:00` ISO 8601이다. 자세한 규칙은 [예약](../design/reservation.md)을 따른다.
+병원 상세에서 날짜를 고르면 `availability`로 칸을 읽고 `bookable=true`인 칸만 선택하게 한다. 예약 버튼을 누를 때 새 `Idempotency-Key`(예: `crypto.randomUUID()`)를 만들고, 네트워크 재시도에는 같은 키를 다시 쓴다. 409 SLOT_NOT_AVAILABLE이면 가능 시간을 다시 읽는다. 목록·상세의 cancelledBy가 HOSPITAL이면 “병원에서 취소한 예약”으로 표시하고 cancelReason을 함께 보여 준다. 일정 변경·취소는 상세의 `version`을 `expectedVersion`으로 보내고, 409 CONCURRENT_MODIFICATION이면 상세를 다시 읽는다. 시각은 `+09:00` ISO 8601이다. 자세한 규칙은 [예약](../design/reservation.md)을 따른다.
+
+## 병원 예약 상세·일정 변경 화면
+
+예약을 누르면 `GET /api/v1/hospital/reservations/{reservationId}`로 상세를 읽는다. 하루 목록 항목과 같은 `HospitalReservation`이며 증상·isFirstVisit·마스킹 연락처·진료 메모와 memoWrittenAt(+09:00)·직전 일정·cancelledBy·cancelReason·version을 준다. 시각은 다른 병원 API처럼 date + startTime(HH:mm)이다. 예약 경로(앱 예약·본인 방문)는 응답에 없으므로 고정 문구로 표시한다.
+
+일정 변경 화면에서 날짜를 고르면 `GET /api/v1/hospital/availability?date=&excludeReservationId={변경할 예약 ID}`로 칸을 읽는다. 환자용 가능 시간과 같은 응답이며 변경할 예약의 현재 칸은 빈 칸으로 나온다. `bookable=true`인 칸만 고르게 하고, 저장 전까지 기존 예약은 유지된다. 다른 병원 예약 ID면 404다.
 
 ## 병원 예약 상세의 일정 변경·취소
 
 소속 병원의 예약 ID로 위 병원 전용 API를 호출한다. 진료 시작 전 CONFIRMED만 새로 변경·취소하며, 다른 병원의 예약은 404다. 일정 변경은 startsAt·expectedVersion, 취소는 expectedVersion·선택 reason(최대 200자)을 JSON으로 보낸다. 환자와 같은 14일·30분·진료 시간·점심·휴무·중복 규칙을 적용하며 병원·환자·처리자 ID는 본문에 넣지 않는다.
 
-성공 응답은 `HospitalReservation`이며 date·startTime/endTime(HH:mm)·직전 일정·마스킹 연락처·status·cancelReason·최신 version을 사용한다. cancelReason은 기존 병원 목록·상태 변경 응답에도 추가된 nullable 필드다. 환자용 ISO 시각 응답과 구분한다. 성공 후 기존/새 날짜의 목록·달력과 선택 예약을 갱신한다. 이미 취소된 예약은 같은 취소 요청에 기존 기록 그대로 200이며, 오래된 화면의 새 변경은 409 CONCURRENT_MODIFICATION이므로 다시 조회한다. 자세한 예외·동시 처리 규칙은 [예약 안내](../design/reservation.md)를 따른다.
+성공 응답은 `HospitalReservation`이며 date·startTime/endTime(HH:mm)·직전 일정·마스킹 연락처·status·cancelReason·최신 version을 사용한다. cancelReason은 기존 병원 목록·상태 변경 응답에도 추가된 nullable 필드다. cancelledBy(PATIENT·HOSPITAL·null)로 환자 취소와 병원 취소를 구분해 환자 이력에 “환자 취소/병원 취소”로 표시한다. 환자용 ISO 시각 응답과 구분한다. 성공 후 기존/새 날짜의 목록·달력과 선택 예약을 갱신한다. 이미 취소된 예약은 같은 취소 요청에 기존 기록 그대로 200이며, 오래된 화면의 새 변경은 409 CONCURRENT_MODIFICATION이므로 다시 조회한다. 자세한 예외·동시 처리 규칙은 [예약 안내](../design/reservation.md)를 따른다.
 
-현재 구현 범위는 회원가입·병원 가입 신청·관리자 승인·병원·환자 이용 정지 및 해제·관리자 회원 관리·인증·병원 운영 일정과 임시 휴무·환자 예약이다. 병원 쪽 예약 관리(하루 목록·일정 변경·취소·상태 변경·월간 달력)도 구현했다. 소속 환자 목록·이력과 환자용 병원 지도 탐색·병원 상세도 구현했다.
+현재 구현 범위는 회원가입·병원 가입 신청·관리자 승인·병원·환자 이용 정지 및 해제·관리자 회원 관리·인증·병원 운영 일정과 임시 휴무·환자 예약이다. 병원 쪽 예약 관리(하루 목록·상세·예약 가능 시간·일정 변경·취소·상태 변경·월간 달력)와 관리자 병원 목록의 오늘 예약 수도 구현했다. 병원 가입 승인·반려 결과 메일 발송은 구현하지 않았다. 소속 환자 목록·이력과 환자용 병원 지도 탐색·병원 상세도 구현했다.

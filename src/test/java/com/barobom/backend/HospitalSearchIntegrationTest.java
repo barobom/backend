@@ -138,7 +138,8 @@ class HospitalSearchIntegrationTest {
         assertThat(first.path("departmentCode").asText()).isEqualTo("INTERNAL_MEDICINE");
         assertThat(first.path("address").asText()).isEqualTo("가상 기본 주소");
         assertThat(first.path("addressDetail").asText()).isEqualTo("가상 2층");
-        assertThat(first.path("phoneNumber").asText()).isEqualTo("02-000-0000");
+        // 가입 시 하이픈을 제거해 숫자만 저장하므로 "02-000-0000"은 "020000000"으로 온다.
+        assertThat(first.path("phoneNumber").asText()).isEqualTo("020000000");
         assertThat(first.path("latitude").asDouble()).isCloseTo(lat, within(1e-7));
         assertThat(first.has("businessRegistrationNumber")).isFalse();
         assertThat(first.has("status")).isFalse();

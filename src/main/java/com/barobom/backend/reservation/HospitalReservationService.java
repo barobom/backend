@@ -20,7 +20,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 병원 담당자가 소속 병원의 예약 조회·일정 변경·취소·진료 상태를 관리한다. 병원 ID는 인증 정보에서만 얻는다. */
+/** 병원 담당자가 소속 병원의 예약 조회·상세·예약 가능 시간·일정 변경·취소·진료 상태를 관리한다. 병원 ID는 인증 정보에서만 얻는다. */
 @Service
 public class HospitalReservationService {
     private final HospitalAccess access;
@@ -55,6 +55,25 @@ public class HospitalReservationService {
         var shown = all.stream().filter(r -> status == null || r.getStatus() == status).toList();
         return new HospitalReservationDtos.Day(date, "Asia/Seoul", new HospitalReservationDtos.Summary(total, rescheduled, cancelled),
                 items(hospitalId, shown));
+    }
+
+    /** 소속 병원의 예약 하나를 하루 목록과 같은 형식으로 조회한다. 없거나 다른 병원 예약이면 404다. */
+    @Transactional(readOnly = true)
+    public HospitalReservationDtos.Item detail(AccountAuthenticationToken authentication, UUID reservationId) {
+        UUID hospitalId = ownHospital(authentication);
+        var reservation = reservations.findByIdAndHospitalId(reservationId, hospitalId).orElseThrow(this::reservationNotFound);
+        return items(hospitalId, List.of(reservation)).get(0);
+    }
+
+    /**
+     * 소속 병원의 날짜별 예약 가능 칸을 환자용과 같은 계산·응답 형식으로 반환한다. 일정 변경 화면에서 사용한다.
+     * excludeReservationId의 현재 칸은 빈 칸으로 계산하며, 다른 병원 예약 ID면 404다.
+     */
+    @Transactional(readOnly = true)
+    public ReservationDtos.Availability availability(AccountAuthenticationToken authentication, LocalDate date, UUID excludeReservationId) {
+        UUID hospitalId = ownHospital(authentication);
+        if (excludeReservationId != null && !reservations.existsByIdAndHospitalId(excludeReservationId, hospitalId)) throw reservationNotFound();
+        return ReservationDtos.Availability.from(hospitalId, slots.day(hospitalId, date, excludeReservationId));
     }
 
     /** 내원·진료 완료·미내원 처리다. 같은 상태 재요청은 기존 기록 그대로 반환하고, 허용되지 않은 전이는 409다. */
@@ -186,7 +205,11 @@ public class HospitalReservationService {
 
     /** 소속 병원의 예약만 잠가 조회하며 없거나 다른 병원 예약이면 같은 404를 반환한다. */
     private Reservation lockOwn(UUID hospitalId, UUID reservationId) {
-        return reservations.findForHospitalUpdate(reservationId, hospitalId).orElseThrow(() ->
-                new ApiException(HttpStatus.NOT_FOUND, "RESERVATION_NOT_FOUND", "예약을 찾을 수 없습니다."));
+        return reservations.findForHospitalUpdate(reservationId, hospitalId).orElseThrow(this::reservationNotFound);
+    }
+
+    /** 없거나 다른 병원 예약일 때의 공통 오류다. 다른 병원 예약의 존재 여부는 공개하지 않는다. */
+    private ApiException reservationNotFound() {
+        return new ApiException(HttpStatus.NOT_FOUND, "RESERVATION_NOT_FOUND", "예약을 찾을 수 없습니다.");
     }
 }

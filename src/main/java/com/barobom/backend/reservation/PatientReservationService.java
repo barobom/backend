@@ -143,7 +143,7 @@ public class PatientReservationService {
         if (reservation.getStatus() == ReservationStatus.CANCELLED) return ReservationDtos.Detail.from(reservation, hospital, today());
         rules.requireVersion(reservation, input.expectedVersion());
         rules.requireChangeable(reservation);
-        reservation.cancel(caller.id(), input.reason(), slots.now().toInstant().truncatedTo(ChronoUnit.MICROS));
+        reservation.cancel(caller.id(), ReservationActor.PATIENT, input.reason(), slots.now().toInstant().truncatedTo(ChronoUnit.MICROS));
         reservations.saveAndFlush(reservation);
         return ReservationDtos.Detail.from(reservation, hospital, today());
     }

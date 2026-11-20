@@ -120,7 +120,7 @@ public class HospitalReservationService {
         rules.requireVersion(reservation, input.expectedVersion());
         rules.requireChangeable(reservation);
         // 3. 예약 행은 남기고 실제 담당자·시각·사유를 기록해 칸을 다시 예약할 수 있게 한다.
-        reservation.cancel(authentication.getAccount().id(), input.reason(), slots.now().toInstant().truncatedTo(ChronoUnit.MICROS));
+        reservation.cancel(authentication.getAccount().id(), ReservationActor.HOSPITAL, input.reason(), slots.now().toInstant().truncatedTo(ChronoUnit.MICROS));
         reservations.saveAndFlush(reservation);
         return items(hospitalId, List.of(reservation)).get(0);
     }

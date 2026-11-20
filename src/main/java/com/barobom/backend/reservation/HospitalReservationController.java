@@ -13,7 +13,7 @@ import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
-/** 승인된 병원 담당자가 소속 병원의 예약 조회·일정 변경·취소·진료 상태를 관리하는 API다. */
+/** 승인된 병원 담당자가 소속 병원의 예약 조회·상세·예약 가능 시간·일정 변경·취소·진료 상태를 관리하는 API다. */
 @RestController
 @RequestMapping("/api/v1/hospital")
 @SecurityRequirement(name = "bearerAuth")
@@ -40,6 +40,37 @@ public class HospitalReservationController {
             @Parameter(example = "2026-11-18") @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) ReservationStatus status) {
         return reservations.day(authentication, date, status);
+    }
+
+    /** 소속 병원 예약 하나를 조회한다. */
+    @GetMapping("/reservations/{reservationId}")
+    @Operation(summary = "병원 예약 상세", description = "로그인한 담당자의 소속 병원 예약 하나를 하루 목록·변경·취소 응답과 같은 HospitalReservation 형식으로 반환합니다. "
+            + "증상·초진 여부(isFirstVisit)·마스킹 연락처·진료 메모와 작성 시각·직전 일정·취소 주체(cancelledBy)·취소 사유·version을 포함합니다. "
+            + "없거나 다른 병원의 예약은 404입니다.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "병원 예약"),
+        @ApiResponse(responseCode = "400", description = "INVALID_REQUEST: UUID 형식 오류", content = @Content(schema = @Schema(implementation = ApiError.class))),
+        @ApiResponse(responseCode = "404", description = "RESERVATION_NOT_FOUND", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public HospitalReservationDtos.Item detail(@Parameter(hidden = true) AccountAuthenticationToken authentication,
+            @PathVariable UUID reservationId) {
+        return reservations.detail(authentication, reservationId);
+    }
+
+    /** 일정 변경 화면에서 고를 수 있는 소속 병원의 날짜별 칸을 반환한다. */
+    @GetMapping("/availability")
+    @Operation(summary = "병원 예약 가능 시간", description = "소속 병원의 date(yyyy-MM-dd, Asia/Seoul) 30분 칸을 환자용 예약 가능 시간과 같은 계산·응답 형식으로 반환합니다. "
+            + "excludeReservationId를 보내면 그 예약의 현재 칸을 빈 칸으로 계산하므로 일정 변경 화면에서 사용합니다. 다른 병원의 예약 ID면 404입니다. "
+            + "조회 결과가 변경 성공을 보장하지 않으며 일정 변경 때 다시 검사합니다.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "그날의 칸 목록"),
+        @ApiResponse(responseCode = "400", description = "INVALID_REQUEST: date 누락·형식 오류, UUID 형식 오류", content = @Content(schema = @Schema(implementation = ApiError.class))),
+        @ApiResponse(responseCode = "404", description = "RESERVATION_NOT_FOUND: excludeReservationId가 없거나 다른 병원 예약", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public ReservationDtos.Availability availability(@Parameter(hidden = true) AccountAuthenticationToken authentication,
+            @Parameter(example = "2026-11-18") @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @Parameter(description = "일정을 변경할 예약 ID. 그 예약의 현재 칸을 빈 칸으로 계산") @RequestParam(required = false) UUID excludeReservationId) {
+        return reservations.availability(authentication, date, excludeReservationId);
     }
 
     /** 내원·진료 완료·미내원으로 바꾼다. */

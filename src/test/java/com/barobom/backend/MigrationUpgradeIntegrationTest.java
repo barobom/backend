@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
-/** 별도로 소유한 임시 MySQL에서 원본 V2→최신(V8) 업그레이드와 기존 계정 보존을 검증한다. */
+/** 별도로 소유한 임시 MySQL에서 원본 V2→최신(V9) 업그레이드와 기존 계정 보존을 검증한다. */
 class MigrationUpgradeIntegrationTest {
     /** 외부 명령의 결과를 캡처하며 자격 증명과 원문 출력을 테스트 로그에 노출하지 않는다. */
     private record CommandResult(int status, String output) { }
@@ -33,7 +33,7 @@ class MigrationUpgradeIntegrationTest {
         // 3. 원문을 로그로 출력하지 않고 호출한 테스트에 결과만 전달한다.
         return new CommandResult(process.exitValue(), new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
     }
-    /** 원본 V2의 계정이 최신 마이그레이션(V8) 적용 후에도 보존되는지 검증한다. */
+    /** 원본 V2의 계정이 최신 마이그레이션(V9) 적용 후에도 보존되는지 검증한다. */
     @Test void upgradesOriginalV2WithoutChangingExistingAccount() throws Exception {
         // 1. 다른 DB와 구분되는 테스트 전용 컨테이너와 임시 자격 증명을 만든다.
         String container = "barobom-migration-" + UUID.randomUUID();
@@ -83,14 +83,27 @@ class MigrationUpgradeIntegrationTest {
             UUID hospitalId = UUID.randomUUID();
             jdbc.update("insert into barobom.hospitals (id,name,department_code,business_registration_number,address,phone_number) values (?,?,?,?,?,?)",
                     hospitalId.toString(), "기존 가상 병원", "INTERNAL_MEDICINE", "9000000000", "가상 주소", "02-000-0000");
+            UUID hospitalAdminId = UUID.randomUUID();
             jdbc.update("insert into barobom.user_accounts (id,email,password_hash,name,role,hospital_id,created_at) values (?,?,?,?,?,?,?)",
-                    UUID.randomUUID().toString(), "hospital@example.invalid", "test-only-placeholder", "기존 가상 담당자", "HOSPITAL_ADMIN", hospitalId.toString(), createdAt);
-            // V4에서 이미 정지한 병원의 상태·처리 기록도 V5~V8이 바꾸면 안 된다.
+                    hospitalAdminId.toString(), "hospital@example.invalid", "test-only-placeholder", "기존 가상 담당자", "HOSPITAL_ADMIN", hospitalId.toString(), createdAt);
+            // V4에서 이미 정지한 병원의 상태·처리 기록도 V5~V9가 바꾸면 안 된다.
             Flyway.configure().dataSource(url, "barobom_upgrade", password).locations("classpath:db/migration")
                     .defaultSchema("barobom").target("4").load().migrate();
             jdbc.update("update barobom.hospitals set status='SUSPENDED',status_changed_by=?,status_changed_at=? where id=?",
                     administratorId.toString(), createdAt, hospitalId.toString());
             var hospitalBefore = jdbc.queryForMap("select * from barobom.hospitals where id=?", hospitalId.toString());
+            // V8까지 운영하던 예약 세 건(환자 취소·병원 취소·확정)을 준비해 V9가 취소 주체를 채우는지 확인한다.
+            Flyway.configure().dataSource(url, "barobom_upgrade", password).locations("classpath:db/migration")
+                    .defaultSchema("barobom").target("8").load().migrate();
+            UUID patientCancelled = UUID.randomUUID(), hospitalCancelled = UUID.randomUUID(), confirmed = UUID.randomUUID();
+            String insertReservation = "insert into barobom.reservations (id,hospital_id,patient_account_id,reservation_date,start_time,end_time,"
+                    + "status,status_changed_by,status_changed_at,created_at,updated_at) values (?,?,?,'2026-01-02',?,?,?,?,?,?,?)";
+            jdbc.update(insertReservation, patientCancelled.toString(), hospitalId.toString(), id.toString(), "10:00", "10:30",
+                    "CANCELLED", id.toString(), createdAt, createdAt, createdAt);
+            jdbc.update(insertReservation, hospitalCancelled.toString(), hospitalId.toString(), id.toString(), "10:30", "11:00",
+                    "CANCELLED", hospitalAdminId.toString(), createdAt, createdAt, createdAt);
+            jdbc.update(insertReservation, confirmed.toString(), hospitalId.toString(), id.toString(), "11:00", "11:30",
+                    "CONFIRMED", null, null, createdAt, createdAt);
             Flyway.configure().dataSource(url, "barobom_upgrade", password).locations("classpath:db/migration")
                     .defaultSchema("barobom").load().migrate();
 
@@ -100,11 +113,16 @@ class MigrationUpgradeIntegrationTest {
             assertThat(jdbc.queryForMap("select phone_number,terms_version,terms_agreed_at,privacy_version,privacy_agreed_at"
                     + " from barobom.user_accounts where id=?", id.toString()).values()).containsOnlyNulls();
             assertThat(jdbc.queryForObject("select count(*) from barobom.flyway_schema_history where success", Integer.class))
-                    .isEqualTo(8);
+                    .isEqualTo(9);
             // V6는 기존 행을 바꾸지 않고 비어 있는 임시 휴무 테이블만 추가한다.
             assertThat(jdbc.queryForObject("select count(*) from barobom.hospital_closures", Integer.class)).isZero();
-            // V7은 기존 행을 바꾸지 않고 비어 있는 예약 테이블만 추가한다.
-            assertThat(jdbc.queryForObject("select count(*) from barobom.reservations", Integer.class)).isZero();
+            // V9는 취소 행만 처리자에 따라 PATIENT·HOSPITAL로 채우고 확정 예약은 NULL로 둔다. 다른 열은 바꾸지 않는다.
+            assertThat(jdbc.queryForObject("select cancelled_by_role from barobom.reservations where id=?", String.class, patientCancelled.toString()))
+                    .isEqualTo("PATIENT");
+            assertThat(jdbc.queryForObject("select cancelled_by_role from barobom.reservations where id=?", String.class, hospitalCancelled.toString()))
+                    .isEqualTo("HOSPITAL");
+            assertThat(jdbc.queryForObject("select cancelled_by_role from barobom.reservations where id=?", String.class, confirmed.toString())).isNull();
+            assertThat(jdbc.queryForObject("select count(*) from barobom.reservations where status='CANCELLED' and version=0", Integer.class)).isEqualTo(2);
             // V8은 좌표 컬럼만 추가한다. 기존 열은 그대로이고 기존 병원의 좌표는 NULL이다.
             var hospitalAfter = new java.util.HashMap<>(jdbc.queryForMap("select * from barobom.hospitals where id=?", hospitalId.toString()));
             assertThat(hospitalAfter.remove("latitude")).isNull();

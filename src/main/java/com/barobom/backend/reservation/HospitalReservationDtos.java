@@ -2,16 +2,18 @@ package com.barobom.backend.reservation;
 
 import com.barobom.backend.auth.UserAccount;
 import com.barobom.backend.common.ContactMasking;
+import com.barobom.backend.common.TimeConfig;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.*;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
 
-/** 병원 담당자의 예약 목록·일정 변경·취소·상태 변경·월간 달력 응답이다. 환자 연락처는 마스킹해서만 내보낸다. */
+/** 병원 담당자의 예약 목록·상세·일정 변경·취소·상태 변경·월간 달력 응답이다. 환자 연락처는 마스킹해서만 내보낸다. */
 public final class HospitalReservationDtos {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -28,7 +30,9 @@ public final class HospitalReservationDtos {
             @Schema(nullable = true, description = "일정을 변경한 적이 있으면 직전 날짜") LocalDate previousDate,
             @Schema(nullable = true, example = "09:30", description = "일정을 변경한 적이 있으면 직전 시작 시각") String previousStartTime,
             @Schema(nullable = true) String symptom, @Schema(nullable = true) String memo,
+            @Schema(nullable = true, example = "2026-11-18T10:40:00+09:00", description = "진료 메모 작성 시각(+09:00). 메모가 없으면 null") OffsetDateTime memoWrittenAt,
             @Schema(nullable = true, description = "취소 사유. 생략했거나 취소되지 않았으면 null") String cancelReason,
+            @Schema(nullable = true, description = "취소 주체. 환자 취소면 PATIENT, 병원 취소면 HOSPITAL. 취소되지 않았으면 null") ReservationActor cancelledBy,
             @Schema(example = "1") long version) {
         /** 예약과 환자 계정에서 화면에 필요한 값만 꺼낸다. */
         static Item from(Reservation reservation, UserAccount patient, boolean firstVisit) {
@@ -36,7 +40,9 @@ public final class HospitalReservationDtos {
                     SlotCalculator.SLOT_MINUTES, reservation.getPatientAccountId(), patient.getName(), ContactMasking.phone(patient.getPhoneNumber()),
                     firstVisit, reservation.getStatus(), reservation.getPreviousDate(),
                     reservation.getPreviousStartTime() == null ? null : reservation.getPreviousStartTime().format(TIME),
-                    reservation.getSymptom(), reservation.getMemo(), reservation.getCancelReason(), reservation.apiVersion());
+                    reservation.getSymptom(), reservation.getMemo(),
+                    reservation.getMemoWrittenAt() == null ? null : reservation.getMemoWrittenAt().atZone(TimeConfig.SEOUL).toOffsetDateTime(),
+                    reservation.getCancelReason(), reservation.getCancelledBy(), reservation.apiVersion());
         }
     }
 

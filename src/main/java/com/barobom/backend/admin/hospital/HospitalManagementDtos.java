@@ -16,13 +16,13 @@ public final class HospitalManagementDtos {
     @Schema(name = "ManagedHospital")
     public record Item(UUID id, String hospitalName, String departmentCode, String address,
             @Schema(nullable = true) String addressDetail, String phoneNumber,
-            @Schema(nullable = true, description = "예약 기능 구현 전에는 null. 화면에서 —로 표시") Integer todayReservationCount,
+            @Schema(example = "3", description = "Asia/Seoul 오늘 날짜의 취소 제외 예약 수. 예약이 없으면 0") long todayReservationCount,
             HospitalStatus status) {
-        /** 실제 병원의 최신 정보로 표 항목을 만들고 아직 없는 예약 수를 임의로 채우지 않는다. */
-        public static Item from(Hospital hospital) {
+        /** 실제 병원의 최신 정보와 오늘 예약 수로 표 항목을 만든다. */
+        public static Item from(Hospital hospital, long todayReservationCount) {
             var info = hospital.getInformation();
             return new Item(hospital.getId(), info.getName(), info.getDepartmentCode(), info.getAddress(),
-                    info.getAddressDetail(), info.getPhoneNumber(), null, hospital.getStatus());
+                    info.getAddressDetail(), info.getPhoneNumber(), todayReservationCount, hospital.getStatus());
         }
     }
 

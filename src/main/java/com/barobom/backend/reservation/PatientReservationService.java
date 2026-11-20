@@ -33,10 +33,12 @@ public class PatientReservationService {
     private final ReservationRepository reservations;
     private final ReservationSlots slots;
     private final ReservationRules rules;
+    private final ReservationChanges changes;
 
-    /** 병원·예약 저장소와 칸 계산·공통 검증 규칙을 연결한다. */
-    public PatientReservationService(HospitalRepository hospitals, ReservationRepository reservations, ReservationSlots slots, ReservationRules rules) {
-        this.hospitals = hospitals; this.reservations = reservations; this.slots = slots; this.rules = rules;
+    /** 병원·예약 저장소와 칸 계산·공통 검증 규칙·공통 변경 처리를 연결한다. */
+    public PatientReservationService(HospitalRepository hospitals, ReservationRepository reservations, ReservationSlots slots, ReservationRules rules,
+            ReservationChanges changes) {
+        this.hospitals = hospitals; this.reservations = reservations; this.slots = slots; this.rules = rules; this.changes = changes;
     }
 
     /** 이용 중인 병원의 날짜별 예약 가능 칸을 계산한다. 결과가 예약 성공을 보장하지는 않는다. */
@@ -116,20 +118,8 @@ public class PatientReservationService {
         UUID hospitalId = reservations.findHospitalIdOfPatient(reservationId, caller.id()).orElseThrow(this::notFound);
         Hospital hospital = activeHospital(hospitals.findForUpdate(hospitalId));
         var reservation = lockOwn(caller, reservationId);
-        // 2. 버전과 상태, 시작 전 여부를 확인한다.
-        rules.requireVersion(reservation, input.expectedVersion());
-        rules.requireChangeable(reservation);
-        // 3. 새 칸을 생성과 같은 규칙으로 검사한다. 자기 칸은 비어 있는 것으로 본다.
-        LocalDateTime start = rules.seoulSlot(input.startsAt());
-        rules.requireDifferentStart(reservation, start);
-        rules.requireOpen(hospitalId, start, reservation.getId());
-        reservation.reschedule(start.toLocalDate(), start.toLocalTime(), start.toLocalTime().plusMinutes(SlotCalculator.SLOT_MINUTES),
-                caller.id(), slots.now().toInstant().truncatedTo(ChronoUnit.MICROS));
-        try {
-            reservations.saveAndFlush(reservation);
-        } catch (DataIntegrityViolationException conflict) {
-            throw uniqueConflict(conflict);
-        }
+        // 2. 버전·상태·새 칸 검사와 저장은 병원과 같은 공통 처리로 한다. 자기 칸은 비어 있는 것으로 본다.
+        changes.reschedule(reservation, input, caller.id());
         return ReservationDtos.Detail.from(reservation, hospital, today());
     }
 
@@ -139,12 +129,8 @@ public class PatientReservationService {
         requirePatient(caller);
         var reservation = lockOwn(caller, reservationId);
         Hospital hospital = hospitals.findById(reservation.getHospitalId()).orElseThrow();
-        // 같은 취소의 재요청은 버전과 관계없이 기존 결과를 반환한다.
-        if (reservation.getStatus() == ReservationStatus.CANCELLED) return ReservationDtos.Detail.from(reservation, hospital, today());
-        rules.requireVersion(reservation, input.expectedVersion());
-        rules.requireChangeable(reservation);
-        reservation.cancel(caller.id(), input.reason(), slots.now().toInstant().truncatedTo(ChronoUnit.MICROS));
-        reservations.saveAndFlush(reservation);
+        // 같은 취소의 재요청은 버전과 관계없이 기존 결과를 반환한다. 새 취소는 환자 취소 주체로 기록한다.
+        changes.cancel(reservation, input, caller.id(), ReservationActor.PATIENT);
         return ReservationDtos.Detail.from(reservation, hospital, today());
     }
 

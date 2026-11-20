@@ -29,6 +29,7 @@ public class Reservation {
     @JdbcTypeCode(SqlTypes.CHAR) @Column(name = "rescheduled_by", length = 36) private UUID rescheduledBy;
     @Column(name = "rescheduled_at") private Instant rescheduledAt;
     @Column(name = "cancel_reason", length = 200) private String cancelReason;
+    @Enumerated(EnumType.STRING) @Column(name = "cancelled_by_role", length = 20) private ReservationActor cancelledBy;
     // 진료 메모는 병원 담당자 기능에서만 읽고 쓴다.
     @Column(columnDefinition = "TEXT") private String memo;
     @JdbcTypeCode(SqlTypes.CHAR) @Column(name = "memo_written_by", length = 36) private UUID memoWrittenBy;
@@ -74,12 +75,13 @@ public class Reservation {
         updatedAt = now;
     }
 
-    /** 예약을 취소한다. 이미 취소된 예약은 기존 기록을 유지하고 false를 반환한다. */
-    public boolean cancel(UUID changedBy, String reason, Instant now) {
+    /** 예약을 취소하고 취소 주체(환자·병원)를 남긴다. 이미 취소된 예약은 기존 기록을 유지하고 false를 반환한다. */
+    public boolean cancel(UUID changedBy, ReservationActor actor, String reason, Instant now) {
         if (status == ReservationStatus.CANCELLED) return false;
         status = ReservationStatus.CANCELLED;
         statusChangedBy = Objects.requireNonNull(changedBy);
         statusChangedAt = Objects.requireNonNull(now);
+        cancelledBy = Objects.requireNonNull(actor);
         cancelReason = reason;
         updatedAt = now;
         return true;
@@ -130,6 +132,10 @@ public class Reservation {
     public LocalTime getPreviousStartTime() { return previousStartTime; }
     /** 취소 사유를 반환하며 없으면 null이다. */
     public String getCancelReason() { return cancelReason; }
+    /** 취소 주체를 반환하며 취소되지 않았으면 null이다. */
+    public ReservationActor getCancelledBy() { return cancelledBy; }
+    /** 진료 메모 작성 UTC 시각을 반환하며 메모가 없으면 null이다. 병원 담당자 응답에서만 사용한다. */
+    public Instant getMemoWrittenAt() { return memoWrittenAt; }
     /** 같은 요청 판별용 키를 반환한다. */
     public String getIdempotencyKey() { return idempotencyKey; }
     /** 같은 키의 요청 본문을 비교하는 해시를 반환한다. */

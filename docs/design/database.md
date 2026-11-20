@@ -18,6 +18,8 @@
 
 V8은 `hospitals`·`hospital_signup_applications`에 `latitude`·`longitude`(NULL 허용)를 추가한다. 둘 다 있거나 둘 다 NULL이어야 하고 위도 -90~90, 경도 -180~180을 CHECK로 제약한다. V8 이전의 병원·신청서는 좌표가 NULL이며 지도 범위 조회용 `hospitals (latitude, longitude)` 인덱스를 둔다. 새 신청은 API에서 좌표를 필수로 받는다.
 
+V9는 `reservations`에 취소 주체 `cancelled_by_role`(`PATIENT`·`HOSPITAL`, NULL 허용)을 추가한다. 취소된 예약만 값을 가지도록 CHECK로 제약하고, 기존 취소 행은 처리자(`status_changed_by`)가 예약 환자 본인이면 PATIENT, 그 외에는 HOSPITAL로 채운다.
+
 ## 계정과 신청 상태
 
 역할은 기존 `PATIENT`, `HOSPITAL_ADMIN`, `SYSTEM_ADMIN` 세 개를 유지한다. 병원 신청 상태는 `PENDING`, `APPROVED`, `REJECTED`로 분리한다.

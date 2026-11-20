@@ -75,23 +75,29 @@ public final class ReservationDtos {
     public record Item(UUID reservationId, ReservationStatus status, OffsetDateTime startsAt, OffsetDateTime endsAt,
             UUID hospitalId, String hospitalName, String departmentCode, String hospitalAddress,
             @JsonProperty("isToday") @Schema(description = "Asia/Seoul 기준 오늘 예약이면 true") boolean today,
-            @Schema(example = "1") long version) {
+            @Schema(example = "1") long version,
+            @Schema(nullable = true, description = "취소 주체. 환자 본인이면 PATIENT, 병원이면 HOSPITAL(\"병원에서 취소한 예약\"). 취소되지 않았으면 null")
+            ReservationActor cancelledBy,
+            @Schema(nullable = true, description = "취소 사유. 생략했거나 취소되지 않았으면 null") String cancelReason) {
         /** 예약과 병원 정보에서 목록에 필요한 값만 꺼낸다. */
         static Item from(Reservation reservation, Hospital hospital, LocalDate today) {
             var info = hospital.getInformation();
             return new Item(reservation.getId(), reservation.getStatus(), at(reservation.getReservationDate(), reservation.getStartTime()),
                     at(reservation.getReservationDate(), reservation.getEndTime()), hospital.getId(), info.getName(),
-                    info.getDepartmentCode(), address(hospital), reservation.getReservationDate().equals(today), reservation.apiVersion());
+                    info.getDepartmentCode(), address(hospital), reservation.getReservationDate().equals(today), reservation.apiVersion(),
+                    reservation.getCancelledBy(), reservation.getCancelReason());
         }
     }
 
-    /** 내 예약 상세다. 목록 항목에 증상·직전 일정·취소 사유를 더한다. 진료 메모는 포함하지 않는다. */
+    /** 내 예약 상세다. 목록 항목에 증상·직전 일정·취소 주체·취소 사유를 더한다. 진료 메모는 포함하지 않는다. */
     @Schema(name = "PatientReservationDetail")
     public record Detail(UUID reservationId, ReservationStatus status, OffsetDateTime startsAt, OffsetDateTime endsAt,
             UUID hospitalId, String hospitalName, String departmentCode, String hospitalAddress,
             @JsonProperty("isToday") boolean today, @Schema(example = "1") long version,
             @Schema(nullable = true) String symptom,
             @Schema(nullable = true, description = "일정을 변경한 적이 있으면 직전 시작 시각") OffsetDateTime previousStartsAt,
+            @Schema(nullable = true, description = "취소 주체. 환자 본인이면 PATIENT, 병원이면 HOSPITAL. 취소되지 않았으면 null")
+            ReservationActor cancelledBy,
             @Schema(nullable = true) String cancelReason) {
         /** 예약과 병원 정보에서 상세에 필요한 값만 꺼낸다. */
         static Detail from(Reservation reservation, Hospital hospital, LocalDate today) {
@@ -100,7 +106,7 @@ public final class ReservationDtos {
                     : at(reservation.getPreviousDate(), reservation.getPreviousStartTime());
             return new Detail(item.reservationId(), item.status(), item.startsAt(), item.endsAt(), item.hospitalId(),
                     item.hospitalName(), item.departmentCode(), item.hospitalAddress(), item.today(), item.version(),
-                    reservation.getSymptom(), previous, reservation.getCancelReason());
+                    reservation.getSymptom(), previous, item.cancelledBy(), item.cancelReason());
         }
     }
 

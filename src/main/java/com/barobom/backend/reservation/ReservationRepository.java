@@ -19,6 +19,12 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
     /** 본인 예약만 조회한다. 다른 환자의 예약은 없는 것과 같게 취급한다. */
     Optional<Reservation> findByIdAndPatientAccountId(UUID id, UUID patientAccountId);
 
+    /** 소속 병원의 예약 하나를 잠금 없이 조회한다. 다른 병원 예약은 빈 값이다. */
+    Optional<Reservation> findByIdAndHospitalId(UUID id, UUID hospitalId);
+
+    /** 예약이 그 병원의 것인지 확인한다. */
+    boolean existsByIdAndHospitalId(UUID id, UUID hospitalId);
+
     /** 잠금 순서를 정할 병원 ID만 읽는다. 잠금 전에 읽은 예약 엔티티의 낡은 버전을 재사용하지 않는다. */
     @Query("select r.hospitalId from Reservation r where r.id = :id and r.patientAccountId = :patientId")
     Optional<UUID> findHospitalIdOfPatient(@Param("id") UUID id, @Param("patientId") UUID patientId);
@@ -77,6 +83,14 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
             from Reservation r where r.hospitalId = :hospitalId and r.reservationDate between :from and :to
             group by r.reservationDate""")
     List<Object[]> countByDate(@Param("hospitalId") UUID hospitalId, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /** 관리자 병원 목록 병원들의 그날 취소 제외 예약 수다. 예약이 없는 병원은 결과에 없다. [병원 ID, 건수] */
+    @Query("""
+            select r.hospitalId, count(r) from Reservation r
+            where r.hospitalId in :hospitalIds and r.reservationDate = :date
+              and r.status <> com.barobom.backend.reservation.ReservationStatus.CANCELLED
+            group by r.hospitalId""")
+    List<Object[]> countActiveByHospitalOn(@Param("hospitalIds") Collection<UUID> hospitalIds, @Param("date") LocalDate date);
 
     /** 관리자 회원 목록 환자들의 취소 제외 예약 수다. [환자 ID, 건수] */
     @Query("""

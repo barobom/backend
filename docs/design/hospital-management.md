@@ -17,7 +17,7 @@
 | hospitalName, departmentCode | 병원명과 진료과. 진료과 코드의 표시 이름은 프론트에서 변환 |
 | address, addressDetail | 저장된 주소와 상세 주소. 좌표는 가입 신청 때 프론트가 카카오 주소 검색으로 변환해 보낸 값을 저장 |
 | phoneNumber | 담당자 개인 휴대전화가 아닌 병원 대표 전화 |
-| todayReservationCount | 예약 기능 구현 전에는 null. 화면에서 `—`로 표시하며 0건으로 간주하지 않음 |
+| todayReservationCount | Asia/Seoul 오늘 날짜의 취소 제외 예약 수. 목록 병원 ID를 IN으로 묶은 집계 한 번으로 구하며 예약이 없으면 0 |
 | status | ACTIVE는 ‘승인 완료’, SUSPENDED는 ‘이용 정지’로 표시 |
 
 사업자등록번호·계정 이메일·개인 전화번호·비밀번호·동의 기록은 목록에 포함하지 않는다.
@@ -62,4 +62,4 @@ hospitals에 status와 마지막 status_changed_by·status_changed_at만 추가�
 | 500 INTERNAL_ERROR | 상태 저장 등 내부 처리 실패. 상태·처리 기록은 함께 롤백 |
 | 503 AUTHENTICATION_UNAVAILABLE | 인증 단계에서 현재 계정 상태 조회 장애. 토큰 유지 후 재시도 |
 
-Swagger의 현재 실행 API에서 요청·응답·Bearer 인증을 확인한다. `/contracts/mvp-openapi-draft.json`의 미구현 예약 계약과 구분한다. 테스트는 임시 MySQL·가상 계정만 사용하며 실행 로그·결과 JSON을 별도로 저장하지 않는다.
+Swagger의 현재 실행 API에서 요청·응답·Bearer 인증을 확인한다. `/contracts/mvp-openapi-draft.json`은 업무 API 설계 초안이며 구현된 operation의 실제 계약은 `/v3/api-docs`가 기준이다. 테스트는 임시 MySQL·가상 계정만 사용하며 실행 로그·결과 JSON을 별도로 저장하지 않는다.

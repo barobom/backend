@@ -84,6 +84,14 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
             group by r.reservationDate""")
     List<Object[]> countByDate(@Param("hospitalId") UUID hospitalId, @Param("from") LocalDate from, @Param("to") LocalDate to);
 
+    /** 관리자 병원 목록 병원들의 그날 취소 제외 예약 수다. 예약이 없는 병원은 결과에 없다. [병원 ID, 건수] */
+    @Query("""
+            select r.hospitalId, count(r) from Reservation r
+            where r.hospitalId in :hospitalIds and r.reservationDate = :date
+              and r.status <> com.barobom.backend.reservation.ReservationStatus.CANCELLED
+            group by r.hospitalId""")
+    List<Object[]> countActiveByHospitalOn(@Param("hospitalIds") Collection<UUID> hospitalIds, @Param("date") LocalDate date);
+
     /** 관리자 회원 목록 환자들의 취소 제외 예약 수다. [환자 ID, 건수] */
     @Query("""
             select r.patientAccountId, count(r) from Reservation r

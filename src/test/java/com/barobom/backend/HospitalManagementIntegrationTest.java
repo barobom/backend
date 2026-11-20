@@ -164,7 +164,9 @@ class HospitalManagementIntegrationTest {
             assertThat(result.path("hasNext").asBoolean()).isEqualTo(page < 2);
             JsonNode item = result.path("items").get(0);
             assertThat(item.path("id").asText()).isEqualTo(ids.get(page));
-            assertThat(item.path("todayReservationCount").isNull()).isTrue();
+            // 예약이 없는 병원은 null이 아니라 0이다.
+            assertThat(item.path("todayReservationCount").isIntegralNumber()).isTrue();
+            assertThat(item.path("todayReservationCount").asLong()).isZero();
             assertThat(item.path("address").asText()).isEqualTo("가상 기본 주소");
             assertThat(item.path("addressDetail").asText()).isEqualTo("가상 3층");
             assertThat(item.path("phoneNumber").asText()).isEqualTo("02-000-0000");
@@ -305,7 +307,8 @@ class HospitalManagementIntegrationTest {
             for (JsonNode parameter : operation.path("parameters")) assertThat(parameter.path("name").asText()).isNotEqualTo("authentication");
         }
         var schemas = document.path("components").path("schemas");
-        assertThat(schemas.path("ManagedHospital").path("properties").path("todayReservationCount").path("type").toString()).contains("null");
+        assertThat(schemas.path("ManagedHospital").path("properties").path("todayReservationCount").path("type").toString())
+                .contains("integer").doesNotContain("null");
         assertThat(schemas.path("StatusChange").path("properties").path("status").path("enum").toString()).contains("ACTIVE", "SUSPENDED");
         assertThat(schemas.path("Account").path("properties").has("hospitalStatus")).isTrue();
         assertThat(schemas.path("Token").path("properties").has("hospitalStatus")).isTrue();

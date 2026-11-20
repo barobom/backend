@@ -45,6 +45,14 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
     List<LocalTime> findTakenStartTimes(@Param("hospitalId") UUID hospitalId, @Param("date") LocalDate date,
             @Param("excludeId") UUID excludeId);
 
+    /** 여러 병원의 기간 안 취소되지 않은 예약 칸이다. 병원 탐색의 가장 빠른 예약 계산에 사용한다. */
+    @Query("""
+            select new com.barobom.backend.reservation.TakenSlot(r.hospitalId, r.reservationDate, r.startTime) from Reservation r
+            where r.hospitalId in :hospitalIds and r.reservationDate between :from and :to
+              and r.status <> com.barobom.backend.reservation.ReservationStatus.CANCELLED""")
+    List<TakenSlot> findTakenSlots(@Param("hospitalIds") Collection<UUID> hospitalIds, @Param("from") LocalDate from,
+            @Param("to") LocalDate to);
+
     /** 지정한 날짜 이후의 확정 예약이다. 운영 일정 변경·임시 휴무 충돌 검사에 사용한다. */
     List<Reservation> findByHospitalIdAndStatusAndReservationDateGreaterThanEqual(UUID hospitalId, ReservationStatus status, LocalDate from);
 

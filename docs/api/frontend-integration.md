@@ -1,6 +1,6 @@
 # 프론트 연동 안내
 
-Swagger UI는 `/swagger-ui/index.html`, 실행 가능한 API의 OpenAPI JSON은 `/v3/api-docs`다. 상단 문서 선택에서 **현재 실행 API**와 **업무 API 설계 초안 (미구현)**을 구분한다. 업무 초안의 서버는 의도적으로 실행 불가능한 `.invalid` 주소다. 초안 중 구현을 마친 operation은 IMPLEMENTED로 표시하며 환자용 지도 검색·병원 상세는 아직 PLANNED다. 관리자 병원명 검색은 아래 현재 API로 제공한다.
+Swagger UI는 `/swagger-ui/index.html`, 실행 가능한 API의 OpenAPI JSON은 `/v3/api-docs`다. 상단 문서 선택에서 **현재 실행 API**와 **업무 API 설계 초안 (미구현)**을 구분한다. 업무 초안의 서버는 의도적으로 실행 불가능한 `.invalid` 주소다. 초안 중 구현을 마친 operation은 IMPLEMENTED로 표시하며 환자용 지도 검색·병원 상세도 IMPLEMENTED다. 관리자 병원명 검색은 아래 현재 API로 제공한다.
 
 Swagger 버튼·입력 검증 안내는 한글로 표시한다. API 경로·필드명·JSON 예시와 실제 요청·응답은 번역하지 않는다. UUID 입력란에는 숫자 순번이 아니라 조회 API가 반환한 실제 ID를 넣는다. ‘인증’에는 로그인 응답의 accessToken만 입력하며 Bearer 접두사는 자동으로 붙는다.
 
@@ -31,6 +31,8 @@ Swagger 버튼·입력 검증 안내는 한글로 표시한다. API 경로·필�
 | GET /api/v1/hospital/closures | 병원 담당자, from·to(yyyy-MM-dd) | 200, items(id·date·reason·createdAt) | 400·401·403·503 |
 | POST /api/v1/hospital/closures | 병원 담당자, date·reason JSON | 201, 추가된 임시 휴무 | 400, 409 CLOSURE_ALREADY_EXISTS, 401·403·503 |
 | DELETE /api/v1/hospital/closures/{closureId} | 병원 담당자, 휴무 ID | 204 | 400, 404 CLOSURE_NOT_FOUND, 401·403·503 |
+| GET /api/v1/hospitals | ACTIVE 환자 Bearer, south·north·west·east 필수, departmentCode·keyword·centerLat·centerLng·cursor·limit 선택 | 200, items(거리·도보 분·isOpenNow·earliestAvailableAt)·pageInfo(nextCursor·hasNext) | 400 INVALID_REQUEST, 401·403·503 |
+| GET /api/v1/hospitals/{hospitalId} | ACTIVE 환자 Bearer, centerLat·centerLng 선택 | 200, 기본 정보·weekly 7개·isOpenNow·earliestAvailableAt | 400, 404 HOSPITAL_NOT_FOUND, 401·403·503 |
 | GET /api/v1/hospitals/{hospitalId}/availability | ACTIVE 환자 Bearer, date(yyyy-MM-dd) | 200, closed·slots(startsAt·endsAt·bookable·reason) | 400, 404 HOSPITAL_NOT_FOUND, 401·403·503 |
 | POST /api/v1/patient/reservations | 환자, Idempotency-Key 헤더, hospitalId·startsAt·symptom JSON | 201, 예약 상세 | 400 RESERVATION_SLOT_UNAVAILABLE, 404, 409 SLOT_NOT_AVAILABLE·IDEMPOTENCY_KEY_REUSED |
 | GET /api/v1/patient/reservations | 환자, period(UPCOMING·PAST)·page·size | 200, items와 페이지 정보 | 400·401·403·503 |
@@ -225,6 +227,14 @@ CORS는 localhost:3000·localhost:5173을 명시적으로 허용한다. credenti
 - 점심·휴무 시간의 신규 예약은 차단한다. 진료 일정 변경 시 기존 예약과 충돌하면 409로 거부하고 자동 취소하지 않는 정책을 제안한다.
 - 예약 생성·변경·취소는 Idempotency-Key와 버전 충돌 처리, 트랜잭션 내 정원 재검사를 구현해야 한다. 아직 저장 구조나 업무 서비스는 없다.
 
+## 환자 병원 찾기·상세 화면
+
+지도가 움직이면 보이는 영역의 남·북 위도와 서·동 경도를 south·north·west·east로 보낸다. 내 위치(또는 지도 중심)를 centerLat·centerLng로 함께 보내면 가까운 순으로 정렬되고 distanceMeters·walkMinutes(67m/분, 올림)가 채워진다. 두 값은 함께 보내야 하며, 없으면 이름순이고 거리는 null이다. 진료과 칩은 departmentCode(GET /api/v1/departments의 code), 검색창은 keyword(병원명 부분 검색, 최대 100자)로 보낸다. 이용 중이고 좌표가 있는 병원만 나온다.
+
+limit은 기본 20·최대 100이다. pageInfo.hasNext가 true면 nextCursor를 cursor로 그대로 보내 다음 페이지를 읽고, 지도 범위나 조건이 바뀌면 cursor 없이 처음부터 읽는다. isOpenNow는 Asia/Seoul 현재 시각 기준 진료 중(점심·정기 휴무·임시 휴무 제외) 여부, earliestAvailableAt은 오늘부터 14일 안의 가장 빠른 예약 가능 칸(+09:00)이며 없으면 null이다.
+
+목록에서 병원을 고르면 상세를 읽는다. 상세는 주소·전화·좌표와 요일별 운영 일정 weekly(월=1~일=7, 운영 일정 화면과 같은 HH:mm 형식)를 준다. 이용 정지되거나 없는 병원은 404 HOSPITAL_NOT_FOUND이므로 목록을 다시 읽는다. 병원 담당자·관리자 계정은 이 경로를 호출할 수 없다(403).
+
 ## 환자 예약 화면
 
 병원 상세에서 날짜를 고르면 `availability`로 칸을 읽고 `bookable=true`인 칸만 선택하게 한다. 예약 버튼을 누를 때 새 `Idempotency-Key`(예: `crypto.randomUUID()`)를 만들고, 네트워크 재시도에는 같은 키를 다시 쓴다. 409 SLOT_NOT_AVAILABLE이면 가능 시간을 다시 읽는다. 일정 변경·취소는 상세의 `version`을 `expectedVersion`으로 보내고, 409 CONCURRENT_MODIFICATION이면 상세를 다시 읽는다. 시각은 `+09:00` ISO 8601이다. 자세한 규칙은 [예약](../design/reservation.md)을 따른다.
@@ -235,4 +245,4 @@ CORS는 localhost:3000·localhost:5173을 명시적으로 허용한다. credenti
 
 성공 응답은 `HospitalReservation`이며 date·startTime/endTime(HH:mm)·직전 일정·마스킹 연락처·status·cancelReason·최신 version을 사용한다. cancelReason은 기존 병원 목록·상태 변경 응답에도 추가된 nullable 필드다. 환자용 ISO 시각 응답과 구분한다. 성공 후 기존/새 날짜의 목록·달력과 선택 예약을 갱신한다. 이미 취소된 예약은 같은 취소 요청에 기존 기록 그대로 200이며, 오래된 화면의 새 변경은 409 CONCURRENT_MODIFICATION이므로 다시 조회한다. 자세한 예외·동시 처리 규칙은 [예약 안내](../design/reservation.md)를 따른다.
 
-현재 구현 범위는 회원가입·병원 가입 신청·관리자 승인·병원·환자 이용 정지 및 해제·관리자 회원 관리·인증·병원 운영 일정과 임시 휴무·환자 예약이다. 병원 쪽 예약 관리(하루 목록·일정 변경·취소·상태 변경·월간 달력)도 구현했다. 소속 환자 목록·이력도 구현했다. 병원 지도 탐색·병원 상세는 아직 PLANNED다.
+현재 구현 범위는 회원가입·병원 가입 신청·관리자 승인·병원·환자 이용 정지 및 해제·관리자 회원 관리·인증·병원 운영 일정과 임시 휴무·환자 예약이다. 병원 쪽 예약 관리(하루 목록·일정 변경·취소·상태 변경·월간 달력)도 구현했다. 소속 환자 목록·이력과 환자용 병원 지도 탐색·병원 상세도 구현했다.

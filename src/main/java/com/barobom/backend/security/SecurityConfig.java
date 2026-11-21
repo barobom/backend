@@ -103,7 +103,8 @@ public class SecurityConfig {
         config.setAllowedOrigins(Arrays.stream(allowed.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList());
         // 2. 허용할 메서드·헤더를 정하고 전체 API에 적용한다.
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Request-ID"));
+        // 예약 생성에 필요한 헤더가 빠지면 브라우저가 실제 요청을 보내기 전에 차단한다.
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Request-ID", "Idempotency-Key"));
         config.setExposedHeaders(List.of("X-Request-ID"));
         config.setAllowCredentials(false);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

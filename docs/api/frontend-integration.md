@@ -23,6 +23,7 @@ Swagger 버튼·입력 검증 안내는 한글로 표시한다. API 경로·필�
 | POST /api/v1/admin/hospital-applications/{id}/approve | SYSTEM_ADMIN, 본문 없음 | 200, 심사 결과·approvedHospitalId | 400·401·403·404·409·503 |
 | POST /api/v1/admin/hospital-applications/{id}/reject | SYSTEM_ADMIN, rejectionReason | 200, 반려 결과·사유 | 400·401·403·404·409·503 |
 | GET /api/v1/admin/hospitals | SYSTEM_ADMIN, keyword·page·size | 200, 병원 목록·검색 전체 건수 | 400·401·403·503 |
+| GET /api/v1/admin/hospitals/{id} | SYSTEM_ADMIN, 목록의 병원 ID | 200, 현재 병원·담당자·운영 일정·이용 상태·승인 연결 정보 | 400·401·403·404·503 |
 | PATCH /api/v1/admin/hospitals/{id}/status | SYSTEM_ADMIN, status=ACTIVE 또는 SUSPENDED | 200, 현재 상태·마지막 처리자·시각 | 400·401·403·404·503 |
 | GET /api/v1/admin/patients | SYSTEM_ADMIN, keyword·page·size | 200, 마스킹한 환자 목록·검색 전체 건수 | 400·401·403·503 |
 | PATCH /api/v1/admin/patients/{id}/status | SYSTEM_ADMIN, status=ACTIVE 또는 SUSPENDED | 200, 현재 상태·마지막 처리자·시각 | 400·401·403·404·503 |
@@ -135,6 +136,8 @@ Swagger 버튼·입력 검증 안내는 한글로 표시한다. API 경로·필�
 ## 관리자 병원 관리 화면
 
 SYSTEM_ADMIN만 `/api/v1/admin/hospitals`를 호출한다. 검색어가 바뀌면 page=0으로 조회하고 totalElements로 ‘전체 N곳’을 표시한다. status=ACTIVE 행은 ‘정지’, SUSPENDED 행은 ‘해제’를 표시하고 PATCH로 목표 상태를 전달한 뒤 목록을 다시 읽는다. ‘오늘 예약’은 todayReservationCount(Asia/Seoul 오늘, 취소 제외, 없으면 0)를 그대로 표시한다.
+
+병원 행을 선택하면 목록의 id로 `GET /api/v1/admin/hospitals/{id}`를 호출한다. 가입 신청 ID를 보내지 않는다. hospital로 병원 정보, manager로 담당자 정보, operatingHours로 요일별 진료·점심·정기 휴무, status로 현재 이용 상태를 표시한다. 병원과 운영 일정은 가입 당시 사본이 아닌 현재 값이다. 담당자 전화는 maskedPhoneNumber를 그대로 표시하며 대표 전화는 hospital.phoneNumber다. manager·signupApplication은 null일 수 있고 운영 일정이 없는 기존 병원은 operatingHours=[]이므로 빈 상태를 처리한다. 정지·해제 후에는 선택한 상세도 다시 조회한다.
 
 로그인·내 정보의 hospitalStatus=SUSPENDED면 병원 이용 정지 안내 화면으로 이동한다. 승인 상태와 소속 ID가 있어도 병원 관리 화면으로 보내지 않는다. 정지 중 로그인·내 정보·본인 신청 조회는 유지된다. 상세 계약과 반복·동시 요청 규칙은 [관리자 병원 관리 안내](../design/hospital-management.md)를 따른다.
 

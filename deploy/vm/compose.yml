@@ -11,6 +11,8 @@ services:
       MYSQL_PASSWORD: ${DATABASE_PASSWORD:?required}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?required}
     volumes: [mysql-data:/var/lib/mysql]
+    # 팀원 DB 터널은 지정한 VM 내부 주소를 사용하며, 기본값은 VM 로컬 접속만 허용한다.
+    ports: ['${DATABASE_BIND_ADDRESS:-127.0.0.1}:3306:3306']
     healthcheck:
       test: [CMD-SHELL, 'MYSQL_PWD=$$MYSQL_PASSWORD mysql --host=127.0.0.1 --user=$$MYSQL_USER --database=$$MYSQL_DATABASE --execute="SELECT 1" >/dev/null 2>&1']
       interval: 3s

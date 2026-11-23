@@ -177,6 +177,106 @@ class HospitalManagementIntegrationTest {
         assertThat(items.get(0).path("todayReservationCount").asLong()).isEqualTo(2);
         assertThat(items.get(1).path("id").asText()).isEqualTo(empty.getId().toString());
         assertThat(items.get(1).path("todayReservationCount").asLong()).isZero();
+        // 3. 새 상세 API도 목록과 같은 날짜·취소 제외 규칙으로 집계한다.
+        mvc.perform(get(PATH + "/" + busy.getId()).header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.todayReservationCount").value(2));
+        mvc.perform(get(PATH + "/" + empty.getId()).header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.todayReservationCount").value(0));
+    }
+
+    /** 상세는 가입 스냅샷 대신 현재 정보·요일 일정을 읽고 담당자 연락처는 마스킹한다. */
+    @Test void showsCurrentHospitalDetailInsteadOfSignupSnapshot() throws Exception {
+        Account admin = account(Role.SYSTEM_ADMIN); String token = login(admin.email());
+        Membership member = membership(token);
+        // 1. 승인 후 병원 정보·담당자·월요일 운영 시간을 바꾼다. 신청 당시 값은 그대로 둔다.
+        jdbc.update("update barobom.hospitals set name=?,address=?,address_detail=?,phone_number=? where id=?",
+                "현재 운영 병원", "현재 운영 주소", "현재 2층", "0211112222", member.hospitalId().toString());
+        jdbc.update("update barobom.user_accounts set name=?,phone_number=? where email=?", "현재 담당자", "01012345678", member.email());
+        jdbc.update("update barobom.hospital_operating_hours set open_time='10:00',close_time='19:00',break_start='13:00',break_end='14:00' "
+                + "where hospital_id=? and day_of_week=1", member.hospitalId().toString());
+        // 2. 목록의 병원 ID로 상세를 읽고 현재 값·7개 요일·승인 연결을 확인한다.
+        JsonNode detail = body(mvc.perform(get(PATH + "/" + member.hospitalId()).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()));
+        assertThat(detail.path("id").asText()).isEqualTo(member.hospitalId().toString());
+        assertThat(detail.path("status").asText()).isEqualTo("ACTIVE");
+        assertThat(detail.path("hospital").path("name").asText()).isEqualTo("현재 운영 병원");
+        assertThat(detail.path("hospital").path("address").asText()).isEqualTo("현재 운영 주소");
+        assertThat(detail.path("hospital").path("addressDetail").asText()).isEqualTo("현재 2층");
+        assertThat(detail.path("hospital").path("phoneNumber").asText()).isEqualTo("0211112222");
+        assertThat(detail.path("hospital").path("businessRegistrationNumber").asText()).hasSize(10);
+        assertThat(detail.path("hospital").path("latitude").asDouble()).isEqualTo(37.4765);
+        assertThat(detail.path("manager").path("name").asText()).isEqualTo("현재 담당자");
+        assertThat(detail.path("manager").path("email").asText()).isEqualTo(member.email());
+        assertThat(detail.path("manager").path("maskedPhoneNumber").asText()).isEqualTo("010-****-5678");
+        assertThat(detail.path("manager").has("phoneNumber")).isFalse();
+        assertThat(detail.toString().contains("01012345678")).isFalse();
+        assertThat(detail.findValues("passwordHash").isEmpty()).isTrue();
+        assertThat(detail.findValues("agreements").isEmpty()).isTrue();
+        assertThat(detail.path("operatingHours")).hasSize(7);
+        for (int index = 0; index < 7; index++) assertThat(detail.path("operatingHours").get(index).path("dayOfWeek").asInt()).isEqualTo(index + 1);
+        assertThat(detail.path("operatingHours").get(0).path("openTime").asText()).isEqualTo("10:00");
+        assertThat(detail.path("operatingHours").get(0).path("breakStart").asText()).isEqualTo("13:00");
+        assertThat(detail.path("operatingHours").get(6).path("closed").asBoolean()).isTrue();
+        assertThat(detail.path("timezone").asText()).isEqualTo("Asia/Seoul");
+        assertThat(detail.path("signupApplication").path("id").asText()).isEqualTo(member.applicationId().toString());
+        assertThat(detail.path("signupApplication").path("approvedBy").asText()).isEqualTo(admin.id().toString());
+        assertThat(detail.path("signupApplication").path("approvedAt").asText()).isNotBlank();
+        // 3. 기존 가입 신청 상세의 병원 주소·운영 일정은 신청 당시 값을 유지한다.
+        mvc.perform(get("/api/v1/admin/hospital-applications/" + member.applicationId()).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.hospital.address").value("가상 기본 주소"))
+                .andExpect(jsonPath("$.operatingHours[0].openTime").value("09:00"));
+    }
+
+    /** 정지된 병원도 관리자가 상세와 마지막 상태 변경 기록을 확인할 수 있다. */
+    @Test void showsSuspendedHospitalDetailWithoutChangingApproval() throws Exception {
+        Account admin = account(Role.SYSTEM_ADMIN); String token = login(admin.email());
+        Membership member = membership(token);
+        change(member.hospitalId(), token, "SUSPENDED").andExpect(status().isOk());
+        mvc.perform(get(PATH + "/" + member.hospitalId()).header("Authorization", "Bearer " + token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SUSPENDED"))
+                .andExpect(jsonPath("$.statusChangedBy").value(admin.id().toString()))
+                .andExpect(jsonPath("$.signupApplication.id").value(member.applicationId().toString()));
+        assertThat(jdbc.queryForObject("select status from barobom.hospital_signup_applications where id=?", String.class,
+                member.applicationId().toString())).isEqualTo("APPROVED");
+    }
+
+    /** 가입 신청·좌표·운영 일정이 없는 기존 병원도 빈 연결 값으로 상세를 반환한다. */
+    @Test void supportsHospitalWithoutSignupOrWeeklySchedule() throws Exception {
+        Hospital hospital = hospital("가상 기존 병원"); String token = login(account(Role.SYSTEM_ADMIN).email());
+        JsonNode detail = body(mvc.perform(get(PATH + "/" + hospital.getId()).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()));
+        assertThat(detail.path("manager").isNull()).isTrue();
+        assertThat(detail.path("signupApplication").isNull()).isTrue();
+        assertThat(detail.path("hospital").path("latitude").isNull()).isTrue();
+        assertThat(detail.path("operatingHours").isEmpty()).isTrue();
+        assertThat(detail.path("todayReservationCount").asLong()).isZero();
+    }
+
+    /** 현재 소속이 해당 병원이 아닌 신청자 정보는 담당자로 표시하지 않는다. */
+    @Test void omitsManagerWhenCurrentHospitalMembershipNoLongerMatches() throws Exception {
+        String token = login(account(Role.SYSTEM_ADMIN).email()); Membership member = membership(token);
+        Hospital other = hospital("가상 다른 병원");
+        jdbc.update("update barobom.user_accounts set hospital_id=? where email=?", other.getId().toString(), member.email());
+        JsonNode detail = body(mvc.perform(get(PATH + "/" + member.hospitalId()).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()));
+        assertThat(detail.path("manager").isNull()).isTrue();
+        assertThat(detail.path("signupApplication").path("id").asText()).isEqualTo(member.applicationId().toString());
+    }
+
+    /** Swagger는 상세 전용 모델과 마스킹 연락처를 문서화하고 오류 응답도 제공한다. */
+    @Test void documentsHospitalDetailAndMaskedManager() throws Exception {
+        JsonNode document = body(mvc.perform(get("/v3/api-docs")).andExpect(status().isOk()));
+        JsonNode operation = document.path("paths").path(PATH + "/{id}").path("get");
+        assertThat(operation.path("summary").asText()).isEqualTo("관리자 병원 상세 조회");
+        assertThat(operation.path("responses").has("400")).isTrue();
+        assertThat(operation.path("responses").has("404")).isTrue();
+        assertThat(operation.path("security").isEmpty()).isFalse();
+        JsonNode schema = operation.path("responses").path("200").path("content").elements().next().path("schema");
+        assertThat(schema.path("$ref").asText()).isEqualTo("#/components/schemas/ManagedHospitalDetail");
+        JsonNode manager = document.path("components").path("schemas").path("ManagedHospitalManager").path("properties");
+        assertThat(manager.has("maskedPhoneNumber")).isTrue();
+        assertThat(manager.has("phoneNumber")).isFalse();
+        assertThat(manager.has("passwordHash")).isFalse();
     }
 
     /** 부분 검색·공백 처리·안정적인 페이지 순서·전체 건수와 필요한 필드만 반환하는지 확인한다. */
@@ -240,7 +340,7 @@ class HospitalManagementIntegrationTest {
 
     /** 미로그인·환자·승인 전 병원·승인 후 병원 모두 관리자 관리 API에 접근하지 못한다. */
     @ParameterizedTest @ValueSource(strings = {"anonymous", "PATIENT", "pending", "approved", "suspended"})
-    void restrictsBothManagementOperations(String role) throws Exception {
+    void restrictsAllManagementOperations(String role) throws Exception {
         String token = null; Hospital target = hospital("가상 권한 검증 병원");
         if (role.equals("PATIENT")) token = login(account(Role.PATIENT).email());
         if (role.equals("pending")) token = login(account(Role.HOSPITAL_ADMIN).email());
@@ -253,6 +353,9 @@ class HospitalManagementIntegrationTest {
             if (token != null) request.header("Authorization", "Bearer " + token);
             mvc.perform(request).andExpect(token == null ? status().isUnauthorized() : status().isForbidden());
         }
+        var detail = get(PATH + "/" + target.getId());
+        if (token != null) detail.header("Authorization", "Bearer " + token);
+        mvc.perform(detail).andExpect(token == null ? status().isUnauthorized() : status().isForbidden());
         assertThat(hospitals.findById(target.getId()).orElseThrow().getStatus()).isEqualTo(HospitalStatus.ACTIVE);
     }
 
@@ -261,6 +364,10 @@ class HospitalManagementIntegrationTest {
         String token = login(account(Role.SYSTEM_ADMIN).email());
         change(UUID.randomUUID(), token, "SUSPENDED").andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("HOSPITAL_NOT_FOUND"));
         mvc.perform(patch(PATH + "/invalid/status").header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACTIVE\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        mvc.perform(get(PATH + "/" + UUID.randomUUID()).header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("HOSPITAL_NOT_FOUND"));
+        mvc.perform(get(PATH + "/invalid").header("Authorization", "Bearer " + token))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
     }
 

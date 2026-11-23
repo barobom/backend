@@ -5,6 +5,9 @@ import com.barobom.backend.common.ApiException;
 import com.barobom.backend.common.TimeConfig;
 import com.barobom.backend.hospital.Hospital;
 import com.barobom.backend.hospital.HospitalRepository;
+import com.barobom.backend.hospital.HospitalOperatingHoursRepository;
+import com.barobom.backend.hospital.registration.HospitalSignupApplicationRepository;
+import com.barobom.backend.hospital.schedule.HospitalScheduleDtos;
 import com.barobom.backend.reservation.ReservationRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -13,6 +16,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.List;
+import java.util.Objects;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -26,10 +31,36 @@ public class HospitalManagementService {
     private final UserAccountRepository accounts;
     private final ReservationRepository reservations;
     private final Clock clock;
+    private final HospitalSignupApplicationRepository applications;
+    private final HospitalOperatingHoursRepository operatingHours;
 
-    /** 실제 병원·처리 관리자 계정·예약 집계 조회 기능과 기준 시계를 연결한다. */
-    public HospitalManagementService(HospitalRepository hospitals, UserAccountRepository accounts, ReservationRepository reservations, Clock clock) {
+    /** 병원·담당자·가입 신청·운영 일정·예약 조회 기능과 기준 시계를 연결한다. */
+    public HospitalManagementService(HospitalRepository hospitals, UserAccountRepository accounts, ReservationRepository reservations, Clock clock,
+            HospitalSignupApplicationRepository applications, HospitalOperatingHoursRepository operatingHours) {
         this.hospitals = hospitals; this.accounts = accounts; this.reservations = reservations; this.clock = clock;
+        this.applications = applications; this.operatingHours = operatingHours;
+    }
+
+    /** 관리자에게 실제 병원의 최신 정보와 담당자·운영 일정을 반환한다. 정지된 병원도 조회한다. */
+    @Transactional(readOnly = true)
+    public HospitalManagementDtos.Detail detail(AuthDtos.Account caller, UUID id) {
+        // 1. 플랫폼 관리자 권한을 확인하고 목록에서 선택한 실제 병원을 찾는다.
+        requireAdmin(caller);
+        var hospital = hospitals.findById(id).orElseThrow(() ->
+                new ApiException(HttpStatus.NOT_FOUND, "HOSPITAL_NOT_FOUND", "병원을 찾을 수 없습니다."));
+        // 2. 승인 신청과 현재 소속이 모두 연결된 담당자만 표시한다. 과거 병원은 연결 정보가 없어도 조회한다.
+        var application = applications.findByApprovedHospitalId(id).orElse(null);
+        var manager = application == null ? null : accounts.findById(application.getApplicantAccountId())
+                .filter(account -> account.getRole() == Role.HOSPITAL_ADMIN && Objects.equals(account.getHospitalId(), id))
+                .map(HospitalManagementDtos.Manager::from).orElse(null);
+        // 3. 신청 일정 대신 현재 운영 일정을 읽고, 오늘 취소되지 않은 예약 수를 집계한다.
+        var weekly = operatingHours.findByIdOwnerIdOrderByIdDayOfWeekAsc(id).stream().map(HospitalScheduleDtos.Day::from).toList();
+        long todayCount = reservations.countActiveByHospitalOn(List.of(id), LocalDate.now(clock.withZone(TimeConfig.SEOUL)))
+                .stream().mapToLong(row -> ((Number) row[1]).longValue()).sum();
+        // 4. 담당자 원본 연락처·비밀번호 없이 상세 화면에 필요한 정보만 반환한다.
+        return new HospitalManagementDtos.Detail(id, hospital.getStatus(), HospitalManagementDtos.Information.from(hospital.getInformation()),
+                manager, weekly, "Asia/Seoul", todayCount, application == null ? null : HospitalManagementDtos.Signup.from(application),
+                hospital.getCreatedAt(), hospital.getUpdatedAt(), hospital.getStatusChangedBy(), hospital.getStatusChangedAt());
     }
 
     /** 병원명 부분 검색 결과를 이름·ID 순으로 반환하며 검색어가 없으면 전체를 조회한다. */

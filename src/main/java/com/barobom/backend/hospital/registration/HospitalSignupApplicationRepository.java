@@ -15,6 +15,9 @@ public interface HospitalSignupApplicationRepository extends JpaRepository<Hospi
     /** 해당 계정이 제출한 병원 가입 신청을 조회한다. */
     Optional<HospitalSignupApplication> findByApplicantAccountId(UUID applicantAccountId);
 
+    /** 승인된 병원 ID로 연결된 가입 신청을 조회한다. 기존 병원은 신청이 없을 수 있다. */
+    Optional<HospitalSignupApplication> findByApprovedHospitalId(UUID hospitalId);
+
     /** 선택한 심사 상태의 신청 목록을 페이지로 조회한다. */
     Page<HospitalSignupApplication> findByStatus(HospitalApplicationStatus status, Pageable pageable);
 

@@ -6,7 +6,7 @@ VM·디스크·공개 IPv4는 상시 과금된다. 사용자 제공 크레딧 �
 
 ## 네트워크와 HTTPS
 
-전용 VPC에 80/443만 공개한다. SSH 22는 IAP 대역에서만 허용하고 OS Login으로 인증한다. DB 포트는 호스트·인터넷에 공개하지 않는다. 앱 18080은 VM loopback에만 바인딩한다. Caddy는 Docker 네트워크의 app:8080으로 전달한다.
+전용 VPC에 80/443만 공개한다. SSH 22는 IAP 대역에서만 허용하고 OS Login으로 인증한다. DB 3306은 기본적으로 VM loopback에만 연결한다. 팀원 접속을 설정한 VM은 `DATABASE_BIND_ADDRESS`에 기본 내부 주소를 지정하고 IAP 대역만 방화벽에서 허용한다. 앱 18080은 VM loopback에만 바인딩한다. Caddy는 Docker 네트워크의 app:8080으로 전달한다. 팀원의 터널·개별 DB 계정 설정은 [DataGrip 접속 안내](database-access.md)를 따른다.
 
 고정 공개 IP와 sslip.io 기반 개발 주소를 사용하며 Caddy가 공개 인증서를 발급·갱신한다. sslip.io는 개발용 외부 DNS 서비스이며 팀의 자체 도메인은 아니다. 자체 도메인은 DNS A 레코드를 고정 IP로 설정하고 APP_DOMAIN을 변경한다. 인증서 발급에는 DNS와 80/443 접근이 필요하다.
 
